@@ -83,8 +83,24 @@
             <span id="log-count" class="text-[9px] font-black text-slate-600 bg-white/5 border border-white/5 px-3 py-1 rounded-full uppercase">0 Nodes Found</span>
         </div>
 
+        <div class="grid grid-cols-3 gap-2 mb-6" id="cycle-summary">
+            <div class="glass-card rounded-2xl p-3">
+                <p class="text-[8px] text-slate-600 font-black uppercase tracking-widest">Credits</p>
+                <p id="summary-credit" class="text-sm font-black text-primary mt-1">₹0.00</p>
+            </div>
+            <div class="glass-card rounded-2xl p-3">
+                <p class="text-[8px] text-slate-600 font-black uppercase tracking-widest">Debits</p>
+                <p id="summary-debit" class="text-sm font-black text-white mt-1">₹0.00</p>
+            </div>
+            <div class="glass-card rounded-2xl p-3">
+                <p class="text-[8px] text-slate-600 font-black uppercase tracking-widest">Blocked</p>
+                <p id="summary-blocked" class="text-sm font-black text-error-red mt-1">0</p>
+            </div>
+        </div>
+
         <div class="flex gap-2 overflow-x-auto pb-8 no-scrollbar" id="filter-bar">
             <button onclick="filterHistory('All', this)" class="filter-pill flex-none px-6 py-2.5 rounded-full border border-primary/30 bg-primary/10 text-primary text-[10px] font-black uppercase tracking-widest shadow-[0_0_15px_rgba(61,235,145,0.1)]">All</button>
+            <button onclick="filterHistory('Top-up', this)" class="filter-pill flex-none px-6 py-2.5 rounded-full border border-white/5 bg-white/5 text-slate-500 text-[10px] font-black uppercase tracking-widest">Top-up</button>
             <button onclick="filterHistory('Food', this)" class="filter-pill flex-none px-6 py-2.5 rounded-full border border-white/5 bg-white/5 text-slate-500 text-[10px] font-black uppercase tracking-widest">Food</button>
             <button onclick="filterHistory('Shopping', this)" class="filter-pill flex-none px-6 py-2.5 rounded-full border border-white/5 bg-white/5 text-slate-500 text-[10px] font-black uppercase tracking-widest">Shopping</button>
             <button onclick="filterHistory('Blocked', this)" class="filter-pill flex-none px-6 py-2.5 rounded-full border border-white/5 bg-white/5 text-slate-500 text-[10px] font-black uppercase tracking-widest">Blocked</button>
@@ -139,9 +155,26 @@
         const history = JSON.parse(localStorage.getItem(historyKey) || '[]');
         const container = document.getElementById('log-container');
         container.innerHTML = '';
-        
-        const filtered = filter === 'All' ? history : history.filter(t => t.category === filter || (filter === 'Blocked' && !t.isSafe));
+        let filtered = history;
+        if (filter === 'Blocked') {
+            filtered = history.filter(t => !t.isSafe);
+        } else if (filter === 'Top-up') {
+            filtered = history.filter(t => t.type === 'CREDIT' || t.status === 'TOPUP');
+        } else if (filter !== 'All') {
+            filtered = history.filter(t => t.category === filter);
+        }
         document.getElementById('log-count').textContent = `${filtered.length} Nodes Recorded`;
+
+        const totalCredit = history
+            .filter(t => t.type === 'CREDIT' || t.status === 'TOPUP')
+            .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+        const totalDebit = history
+            .filter(t => t.isSafe && t.type !== 'CREDIT' && t.status !== 'TOPUP')
+            .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+        const blockedCount = history.filter(t => !t.isSafe).length;
+        document.getElementById('summary-credit').textContent = `₹${totalCredit.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+        document.getElementById('summary-debit').textContent = `₹${totalDebit.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+        document.getElementById('summary-blocked').textContent = `${blockedCount}`;
 
         if (filtered.length === 0) {
             container.innerHTML = `
@@ -153,7 +186,27 @@
         }
 
         filtered.forEach((txn, index) => {
-            if (txn.isSafe) {
+            const isCredit = txn.type === 'CREDIT' || txn.status === 'TOPUP';
+            if (isCredit) {
+                container.innerHTML += `
+                <div class="glass-card p-5 rounded-[28px] flex items-center justify-between active:scale-[0.98] animate-log border border-primary/20 bg-primary/5" style="animation-delay: ${index * 0.08}s">
+                    <div class="flex items-center gap-4">
+                        <div class="relative size-12 flex-shrink-0">
+                            <div class="inset-0 absolute rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
+                                <span class="material-symbols-outlined text-primary text-xl">add_card</span>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-black text-white uppercase tracking-tight truncate max-w-[140px] italic">${txn.merchant || 'Wallet Top-up'}</h4>
+                            <p class="text-[8px] text-slate-500 font-black uppercase tracking-widest mt-0.5">${txn.date} • ${txn.time || 'SECURED'}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-base font-black text-primary tracking-tighter">+₹${parseFloat(txn.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})}</p>
+                        <span class="text-[7px] font-black text-primary uppercase tracking-tighter opacity-70">Credited</span>
+                    </div>
+                </div>`;
+            } else if (txn.isSafe) {
                 container.innerHTML += `
                 <div class="glass-card p-5 rounded-[28px] flex items-center justify-between active:scale-[0.98] animate-log" style="animation-delay: ${index * 0.08}s">
                     <div class="flex items-center gap-4">
@@ -168,7 +221,7 @@
                         </div>
                     </div>
                     <div class="text-right">
-                        <p class="text-base font-black text-white tracking-tighter">₹${parseFloat(txn.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})}</p>
+                        <p class="text-base font-black text-white tracking-tighter">-₹${parseFloat(txn.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})}</p>
                         <span class="text-[7px] font-black text-primary uppercase tracking-tighter opacity-70">Authenticated</span>
                     </div>
                 </div>`;

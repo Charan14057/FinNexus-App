@@ -110,6 +110,14 @@
         <div class="flex flex-col">
             <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Available</p>
             <h2 id="display-balance" class="text-4xl font-black text-white tracking-tighter blur-md transition-all duration-500">₹--</h2>
+            <div class="mt-4 flex gap-2">
+                <button onclick="event.stopPropagation(); openTopupModal();" class="px-4 py-2 rounded-xl bg-primary/15 border border-primary/30 text-primary text-[10px] font-black uppercase tracking-widest">
+                    Add Funds
+                </button>
+                <button onclick="event.stopPropagation(); window.location.href='wallet.html';" class="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 text-[10px] font-black uppercase tracking-widest">
+                    Configure Budget
+                </button>
+            </div>
         </div>
     </div>
 
@@ -152,6 +160,25 @@
     </nav>
 </div>
 
+<div id="topup-modal" class="fixed inset-0 z-[80] hidden items-end justify-center bg-black/70 backdrop-blur-sm p-6">
+    <div class="glass-card w-full max-w-sm rounded-[28px] p-6 space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black uppercase tracking-widest text-white">Add Funds</h3>
+            <button onclick="closeTopupModal()" class="size-8 rounded-full bg-white/5 flex items-center justify-center">
+                <span class="material-symbols-outlined text-slate-400 text-lg">close</span>
+            </button>
+        </div>
+        <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Simulate wallet credit for your payment cycle.</p>
+        <div class="relative">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-primary font-black">₹</span>
+            <input id="topup-amount" type="number" min="1" step="0.01" placeholder="0.00" class="w-full rounded-2xl bg-white/5 border border-white/10 py-4 pl-10 pr-4 text-lg font-black text-white outline-none focus:border-primary"/>
+        </div>
+        <button onclick="submitTopup()" class="w-full h-12 rounded-2xl bg-primary text-obsidian font-black text-xs uppercase tracking-[0.2em]">
+            Credit Wallet
+        </button>
+    </div>
+</div>
+
 <script>
     // Unified Mouse & Touch Parallax for Background
     const updateBG = (clientX, clientY) => {
@@ -181,6 +208,52 @@
         isVisible = !isVisible;
         document.getElementById('display-balance').classList.toggle('blur-md');
         document.getElementById('eye-icon').textContent = isVisible ? 'visibility' : 'visibility_off';
+    }
+
+    function openTopupModal() {
+        const modal = document.getElementById('topup-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.getElementById('topup-amount').focus();
+    }
+
+    function closeTopupModal() {
+        const modal = document.getElementById('topup-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.getElementById('topup-amount').value = '';
+    }
+
+    function submitTopup() {
+        const user = localStorage.getItem('fn_user');
+        if (!user) return;
+        const amount = parseFloat(document.getElementById('topup-amount').value);
+        if (!amount || amount <= 0) {
+            alert('Enter a valid top-up amount');
+            return;
+        }
+
+        const balanceKey = `${user}_balance`;
+        const historyKey = `${user}_history`;
+        const currentBalance = parseFloat(localStorage.getItem(balanceKey) || 0);
+        const updatedBalance = currentBalance + amount;
+        localStorage.setItem(balanceKey, updatedBalance.toFixed(2));
+
+        const history = JSON.parse(localStorage.getItem(historyKey) || '[]');
+        history.unshift({
+            merchant: 'Wallet Top-up',
+            amount: amount.toFixed(2),
+            category: 'Wallet',
+            date: new Date().toLocaleDateString('en-GB'),
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            isSafe: true,
+            status: 'TOPUP',
+            type: 'CREDIT'
+        });
+        localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 50)));
+
+        document.getElementById('display-balance').textContent = `₹${updatedBalance.toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+        closeTopupModal();
     }
 </script>
 </body>
