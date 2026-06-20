@@ -6,6 +6,8 @@
     <title>FinNexus | Entry Protocol</title>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700;900&display=swap" rel="stylesheet"/>
+    <link href="css/globals.css" rel="stylesheet"/>
+    <script src="js/finnexus-core.js"></script>
     <style>
         body {
             font-family: 'Inter Tight', sans-serif;
@@ -181,7 +183,7 @@
             const raw = mobileInput.value;
             if (raw.length === 10) {
                 // SESSION LOCK
-                localStorage.setItem('fn_user', raw); 
+                FinNexus.setActiveUser(raw); 
                 
                 // DATA ISOLATION CHECK
                 const existingProfile = localStorage.getItem(`profile_${raw}`);
@@ -194,9 +196,27 @@
 
         document.getElementById('join-btn').addEventListener('click', () => {
             // HARD RESET SESSION FOR NEW USER
-            localStorage.removeItem('fn_user'); 
+            FinNexus.clearActiveUser();
             window.location.href = 'pages/onboarding/step-1.html';
         });
+
+        // REVIEW/DEMO MODE: Long press on Join button
+        let demoTimer = null;
+        const joinBtn = document.getElementById('join-btn');
+        const startDemoPress = () => {
+            demoTimer = setTimeout(() => {
+                FinNexus.seedDemoData();
+                FinNexus.vibrate('success');
+                FinNexus.toast('Demo data loaded', 'success');
+                setTimeout(() => { window.location.href = 'home.html'; }, 400);
+            }, 1400);
+        };
+        const endDemoPress = () => clearTimeout(demoTimer);
+        joinBtn.addEventListener('mousedown', startDemoPress);
+        joinBtn.addEventListener('mouseup', endDemoPress);
+        joinBtn.addEventListener('mouseleave', endDemoPress);
+        joinBtn.addEventListener('touchstart', startDemoPress);
+        joinBtn.addEventListener('touchend', endDemoPress);
     </script>
 </body>
 </html>

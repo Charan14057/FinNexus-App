@@ -7,6 +7,8 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link href="css/globals.css" rel="stylesheet"/>
+    <script src="js/finnexus-core.js"></script>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -192,14 +194,23 @@
 
     // Commercial Check: Isolated Data Load
     document.addEventListener('DOMContentLoaded', () => {
-        const m = localStorage.getItem('fn_user');
+        const m = FinNexus.getActiveUser();
         if (!m) { window.location.href = 'index.html'; return; }
 
-        const profile = JSON.parse(localStorage.getItem(`profile_${m}`));
+        const profile = FinNexus.getProfile(m);
         document.getElementById('display-name').textContent = profile?.name || "User";
 
-        const bal = localStorage.getItem(`${m}_balance`) || "0";
-        document.getElementById('display-balance').textContent = `₹${parseFloat(bal).toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+        const balance = FinNexus.getBalance(m);
+        document.getElementById('display-balance').textContent = FinNexus.formatINR(balance);
+        if (balance <= 0) {
+            FinNexus.toast('Wallet empty. Add funds before payments.', 'warn');
+        }
+
+        const pending = FinNexus.getPendingPayment();
+        if (pending?.status === 'launched') {
+            FinNexus.toast('Pending payment found. Confirming now.', 'warn');
+            setTimeout(() => { window.location.href = 'pages/onboarding/success.html'; }, 350);
+        }
     });
 
     let isVisible = false;
@@ -225,22 +236,19 @@
     }
 
     function submitTopup() {
-        const user = localStorage.getItem('fn_user');
+        const user = FinNexus.getActiveUser();
         if (!user) return;
         const amount = parseFloat(document.getElementById('topup-amount').value);
         if (!amount || amount <= 0) {
-            alert('Enter a valid top-up amount');
+            FinNexus.showAlert('Enter a valid top-up amount', 'Invalid top-up');
             return;
         }
 
-        const balanceKey = `${user}_balance`;
-        const historyKey = `${user}_history`;
-        const currentBalance = parseFloat(localStorage.getItem(balanceKey) || 0);
+        const currentBalance = FinNexus.getBalance(user);
         const updatedBalance = currentBalance + amount;
-        localStorage.setItem(balanceKey, updatedBalance.toFixed(2));
+        FinNexus.setBalance(updatedBalance, user);
 
-        const history = JSON.parse(localStorage.getItem(historyKey) || '[]');
-        history.unshift({
+        FinNexus.pushHistory({
             merchant: 'Wallet Top-up',
             amount: amount.toFixed(2),
             category: 'Wallet',
@@ -249,10 +257,11 @@
             isSafe: true,
             status: 'TOPUP',
             type: 'CREDIT'
-        });
-        localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 50)));
+        }, user, 100);
 
-        document.getElementById('display-balance').textContent = `₹${updatedBalance.toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+        document.getElementById('display-balance').textContent = FinNexus.formatINR(updatedBalance);
+        FinNexus.vibrate('success');
+        FinNexus.toast('Wallet credited successfully', 'success');
         closeTopupModal();
     }
 </script>

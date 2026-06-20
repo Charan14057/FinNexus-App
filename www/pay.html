@@ -8,6 +8,8 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link href="css/globals.css" rel="stylesheet"/>
+    <script src="js/finnexus-core.js"></script>
     
     <script id="tailwind-config">
         tailwind.config = {
@@ -103,6 +105,16 @@
             <h2 id="display-merchant-name" class="text-xl font-black text-slate-100 tracking-tight uppercase italic">Waiting for Node...</h2>
             <p id="display-merchant-id" class="text-slate-500 text-[10px] font-mono tracking-widest mt-1 uppercase">Align QR in brackets</p>
         </div>
+        <div id="risk-card" class="mb-5 rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div class="flex items-center justify-between">
+                <p class="text-[9px] font-black uppercase tracking-widest text-slate-500">Defender Risk</p>
+                <span id="risk-pill" class="px-2 py-1 rounded-full text-[8px] uppercase font-black bg-slate-800 text-slate-300">Unknown</span>
+            </div>
+            <p id="risk-reason" class="mt-2 text-[10px] font-bold uppercase tracking-tight text-slate-400">Awaiting merchant input</p>
+            <button id="trust-btn" onclick="trustCurrentMerchant()" class="mt-3 hidden px-3 py-2 rounded-xl text-[8px] font-black uppercase tracking-widest border border-primary/30 text-primary bg-primary/10">
+                Trust this merchant
+            </button>
+        </div>
 
         <div class="relative mb-8 text-center" onclick="document.getElementById('real-input').focus()">
             <div class="flex items-center justify-center gap-1">
@@ -118,6 +130,20 @@
         </div>
 
         <div class="flex gap-2 overflow-x-auto pb-8 no-scrollbar" id="category-bar"></div>
+        <div class="grid grid-cols-3 gap-2 mb-6">
+            <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+                <p class="text-[8px] text-slate-600 font-black uppercase tracking-widest">Category Left</p>
+                <p id="budget-left" class="mt-1 text-[11px] font-black text-primary">₹0.00</p>
+            </div>
+            <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+                <p class="text-[8px] text-slate-600 font-black uppercase tracking-widest">Daily Safe</p>
+                <p id="daily-safe" class="mt-1 text-[11px] font-black text-cyan-300">₹0.00</p>
+            </div>
+            <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+                <p class="text-[8px] text-slate-600 font-black uppercase tracking-widest">Suggested</p>
+                <p id="suggested-cat" class="mt-1 text-[11px] font-black text-slate-200">Food</p>
+            </div>
+        </div>
 
         <button id="main-proceed-btn" onclick="handleVerifyAndProceed()" class="hero-button-3d w-full py-5 rounded-2xl flex items-center justify-center gap-3 active:scale-95 transition-all">
             <span class="material-symbols-outlined text-white font-bold">shield</span>
@@ -127,33 +153,15 @@
 </div>
 
 <script>
-    const activeUser = localStorage.getItem('fn_user');
+    const activeUser = FinNexus.getActiveUser();
     if (!activeUser) window.location.href = 'index.html';
 
     let selectedCategory = null;
     let activeID = null;
+    let activeMerchantName = null;
+    let activeRisk = null;
     let html5QrCode = null;
     let isTorchOn = false;
-    let externalBlacklist = [];
-
-    const REGISTRY = {
-        "9876543210": { name: "SCAM ALERT: BLOCKED", isScam: true },
-        "fraud.hacker@upi": { name: "THREAT DETECTED", isScam: true },
-        "merchant.bluetokai@finnexus": { name: "Blue Tokai Coffee", isScam: false },
-        "grocery.store@okaxis": { name: "Reliance Fresh", isScam: false }
-    };
-
-    async function loadDefenderRegistry() {
-        try {
-            const resp = await fetch('assets/data/blacklist.json');
-            externalBlacklist = await resp.json();
-        } catch (error) {
-            externalBlacklist = [
-                { id: "scam@upi", name: "Known Threat" },
-                { id: "test@upi", name: "Demo Threat" }
-            ];
-        }
-    }
 
     function parseUPIData(input) {
         if (!input.startsWith('upi://')) return { id: input, name: null };
@@ -170,53 +178,98 @@
     function updateVisualAmount(val) {
         const display = document.getElementById('visual-amount');
         display.innerHTML = val ? val + `<span class="cursor-blink h-12 ml-1"></span>` : `<span class="cursor-blink h-12"></span>`;
+        refreshBudgetIntelligence();
+    }
+
+    function refreshBudgetIntelligence() {
+        const walletData = FinNexus.getWalletData(activeUser);
+        const amount = parseFloat(document.getElementById('real-input').value || '0');
+        const category = walletData.categories.find(c => c.name.toLowerCase() === (selectedCategory || '').toLowerCase());
+        const limit = parseFloat(category?.limit || 0);
+        const spent = parseFloat(localStorage.getItem(`${activeUser}_budget_${(selectedCategory || '').toLowerCase()}_spent`) || '0');
+        const left = Math.max(0, limit - spent);
+        const days = Math.max(1, FinNexus.getCycleInfo(activeUser).daysLeft);
+        const daily = left / days;
+        document.getElementById('budget-left').textContent = FinNexus.formatINR(left - amount);
+        document.getElementById('daily-safe').textContent = FinNexus.formatINR(daily);
+        document.getElementById('suggested-cat').textContent = FinNexus.suggestCategory(activeMerchantName || '', walletData);
+    }
+
+    function updateRiskUI(risk) {
+        const pill = document.getElementById('risk-pill');
+        const reason = document.getElementById('risk-reason');
+        const trustBtn = document.getElementById('trust-btn');
+        const map = {
+            safe: 'bg-primary/20 text-primary border border-primary/30',
+            unknown: 'bg-slate-700 text-slate-200 border border-slate-500/30',
+            suspicious: 'bg-orange-500/20 text-orange-300 border border-orange-500/30',
+            blocked: 'bg-red-500/20 text-red-300 border border-red-500/30'
+        };
+        pill.className = `px-2 py-1 rounded-full text-[8px] uppercase font-black ${map[risk.level] || map.unknown}`;
+        pill.textContent = risk.label;
+        reason.textContent = risk.reason;
+        trustBtn.classList.toggle('hidden', !(risk.level === 'unknown' || risk.level === 'suspicious'));
     }
 
     function validateOnEntry(val) {
         if (!val || val.length < 3) return;
         const extracted = parseUPIData(val);
         activeID = extracted.id.toLowerCase();
-        const listedThreat = externalBlacklist.find(item => item.id.toLowerCase() === activeID);
-        const data = listedThreat
-            ? { name: listedThreat.name || "THREAT DETECTED", isScam: true }
-            : REGISTRY[activeID] || { name: extracted.name || "Unverified Entity", isScam: false };
+        activeMerchantName = extracted.name || 'Unverified Entity';
+
+        const risk = FinNexus.evaluateRisk({ upiId: activeID, merchantName: activeMerchantName });
+        activeRisk = risk;
+        updateRiskUI(risk);
+
         const nameEl = document.getElementById('display-merchant-name');
         const idEl = document.getElementById('display-merchant-id');
         const btn = document.getElementById('main-proceed-btn');
-        nameEl.textContent = data.name;
+        nameEl.textContent = activeMerchantName;
         idEl.textContent = activeID;
 
-        if (data.isScam) {
+        if (risk.level === 'blocked') {
             nameEl.className = "text-xl font-black text-error-red tracking-tight animate-pulse uppercase";
             btn.innerHTML = `<span class="material-symbols-outlined">block</span> TERMINATED BY FIREWALL`;
             btn.className = "w-full py-5 rounded-2xl flex items-center justify-center gap-3 bg-red-500/20 text-error-red font-black uppercase";
-            btn.onclick = () => window.location.href = 'pages/onboarding/barriers/defender.html';
-            if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-            setTimeout(() => { window.location.href = 'pages/onboarding/barriers/defender.html'; }, 800);
+            btn.onclick = () => {
+                FinNexus.setPendingPayment({
+                    merchantID: activeID,
+                    merchantName: activeMerchantName,
+                    status: 'blocked',
+                    amount: '0.00',
+                    category: selectedCategory || 'General'
+                });
+                window.location.href = 'pages/onboarding/barriers/defender.html';
+            };
+            FinNexus.vibrate('threat');
         } else {
             nameEl.className = "text-xl font-black text-slate-100 tracking-tight uppercase italic";
             btn.innerHTML = `<span class="material-symbols-outlined">shield</span> VERIFY & PROCEED`;
             btn.className = "hero-button-3d w-full py-5 rounded-2xl flex items-center justify-center gap-3 active:scale-95";
             btn.onclick = handleVerifyAndProceed;
         }
+        refreshBudgetIntelligence();
     }
 
     function startScanner() {
         html5QrCode = new Html5Qrcode("reader");
-        const config = { fps: 20, qrbox: { width: 250, height: 250 } };
+        const config = { fps: 18, qrbox: { width: 250, height: 250 } };
         html5QrCode.start({ facingMode: "environment" }, config, (decodedText) => {
             document.getElementById('manual-upi').value = decodedText;
             validateOnEntry(decodedText);
             document.getElementById('status-dot').querySelector('span:last-child').textContent = "TARGET LOCKED";
-            if (navigator.vibrate) navigator.vibrate(30);
-        }).catch(err => console.error("Camera access error."));
+            FinNexus.vibrate('soft');
+        }).catch(() => {
+            document.getElementById('status-dot').querySelector('span:last-child').textContent = "MANUAL MODE";
+            FinNexus.toast('Camera unavailable. Enter UPI manually.', 'warn');
+        });
     }
 
     function toggleFlash() {
         if (!html5QrCode) return;
         isTorchOn = !isTorchOn;
-        const track = html5QrCode.getRunningTrack();
-        if (track && track.getCapabilities().torch) {
+        const track = html5QrCode.getRunningTrack?.();
+        if (track && track.getCapabilities && track.getCapabilities().torch) {
             track.applyConstraints({ advanced: [{ torch: isTorchOn }] });
         }
     }
@@ -227,43 +280,86 @@
             btn.className = "cat-pill flex-none px-6 py-2.5 rounded-full bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[10px]";
         });
         el.className = "cat-pill flex-none px-6 py-2.5 rounded-full bg-primary/20 border border-primary text-primary font-black shadow-[0_0_20px_rgba(61,235,145,0.2)] uppercase text-[10px]";
+        refreshBudgetIntelligence();
     }
 
-    function handleVerifyAndProceed() {
-        if (!activeID) return alert("Scan or Enter Target Node");
-        const amount = parseFloat(document.getElementById('real-input').value);
-        if (!amount || amount <= 0) return alert("Specify Volume Allocation");
+    async function trustCurrentMerchant() {
+        if (!activeID) return;
+        FinNexus.addTrustedMerchant(activeID, activeMerchantName || activeID);
+        FinNexus.toast('Merchant added to trusted list', 'success');
+        validateOnEntry(activeID);
+    }
 
-        const totalBalance = parseFloat(localStorage.getItem(`${activeUser}_balance`) || 0);
-        if (amount > totalBalance) {
-            alert(`LIQUIDITY BREACH: Transaction exceeds total available capital (₹${totalBalance.toLocaleString()})`);
+    async function handleVerifyAndProceed() {
+        if (!activeID) {
+            await FinNexus.showAlert("Scan or Enter Target Node", "Recipient missing");
+            return;
+        }
+        const amount = parseFloat(document.getElementById('real-input').value);
+        if (!amount || amount <= 0) {
+            await FinNexus.showAlert("Specify Volume Allocation", "Amount required");
             return;
         }
 
-        const walletData = JSON.parse(localStorage.getItem(`${activeUser}_wallet_data`)) || { categories: [] };
+        const totalBalance = FinNexus.getBalance(activeUser);
+        if (amount > totalBalance) {
+            await FinNexus.showAlert(`Liquidity breach. Available balance is ${FinNexus.formatINR(totalBalance)}.`, "Insufficient balance");
+            return;
+        }
+
+        const walletData = FinNexus.getWalletData(activeUser);
         const catObj = walletData.categories.find(c => c.name.toLowerCase() === (selectedCategory || "").toLowerCase());
         const limit = catObj ? parseFloat(catObj.limit) : 0;
         const spent = parseFloat(localStorage.getItem(`${activeUser}_budget_${selectedCategory.toLowerCase()}_spent`) || 0);
         let overage = limit > 0 ? Math.max(0, (spent + amount) - limit) : 0;
 
+        if (activeRisk?.level === 'suspicious') {
+            const proceed = await FinNexus.showConfirm('Risk warning', 'Merchant is suspicious. Continue payment?', 'Continue', 'Cancel');
+            if (!proceed) return;
+        }
+
+        if (overage > 0) {
+            const choice = await FinNexus.choose({
+                title: 'Overbudget Action',
+                message: `Amount exceeds category limit by ${FinNexus.formatINR(overage)}.`,
+                actions: [
+                    { label: 'Cancel', variant: 'secondary', value: 'cancel' },
+                    { label: 'Continue', variant: 'primary', value: 'continue' },
+                    { label: 'Use Savings', variant: 'primary', value: 'savings' },
+                    { label: 'Reduce', variant: 'secondary', value: 'reduce' }
+                ]
+            });
+            if (choice === 'cancel' || choice === null) return;
+            if (choice === 'reduce') {
+                const allowed = Math.max(0, limit - spent);
+                document.getElementById('real-input').value = allowed.toFixed(2);
+                updateVisualAmount(allowed.toFixed(2));
+                FinNexus.toast('Amount reduced to category limit', 'warn');
+                return;
+            }
+            if (choice === 'continue') {
+                overage = 0;
+            }
+        }
+
         const mName = document.getElementById('display-merchant-name').textContent;
         const upiLink = `upi://pay?pa=${activeID}&pn=${encodeURIComponent(mName)}&am=${amount.toFixed(2)}&cu=INR`;
-
-        sessionStorage.setItem('pending_payment', JSON.stringify({
+        const pending = {
             amount: amount.toFixed(2),
             category: selectedCategory,
             merchantName: mName,
             merchantID: activeID,
             overage: overage.toFixed(2),
-            deepLink: upiLink
-        }));
+            deepLink: upiLink,
+            status: 'launched',
+            createdAt: new Date().toISOString(),
+            riskLevel: activeRisk?.level || 'unknown'
+        };
 
-        if (overage > 0) {
-            window.location.href = 'pages/onboarding/barriers/budget.html';
-        } else {
-            window.location.href = upiLink;
-            setTimeout(() => { window.location.href = 'pages/onboarding/success.html'; }, 2000);
-        }
+        FinNexus.setPendingPayment(pending);
+        sessionStorage.setItem('pending_payment', JSON.stringify(pending));
+        window.location.href = upiLink;
+        setTimeout(() => { window.location.href = 'pages/onboarding/success.html'; }, 1800);
     }
 
     const updateBG = (clientX, clientY) => {
@@ -276,32 +372,27 @@
     document.addEventListener('touchmove', (e) => updateBG(e.touches[0].clientX, e.touches[0].clientY));
 
     document.addEventListener('DOMContentLoaded', async () => {
-        await loadDefenderRegistry();
+        await FinNexus.loadBlacklist();
         startScanner();
-        
-        // CORRECTION: Ensure categories are initialized for this user
-        let walletData = JSON.parse(localStorage.getItem(`${activeUser}_wallet_data`));
-        if (!walletData || !walletData.categories || walletData.categories.length === 0) {
-            walletData = { 
-                categories: [
-                    { name: 'Food', limit: 0, icon: 'restaurant' },
-                    { name: 'Shopping', limit: 0, icon: 'shopping_bag' },
-                    { name: 'Travel', limit: 0, icon: 'commute' },
-                    { name: 'Bills', limit: 0, icon: 'receipt_long' }
-                ] 
-            };
-            localStorage.setItem(`${activeUser}_wallet_data`, JSON.stringify(walletData));
+
+        const pending = FinNexus.getPendingPayment();
+        if (pending?.status === 'launched') {
+            FinNexus.toast('Recovered pending transaction', 'warn');
+            setTimeout(() => { window.location.href = 'pages/onboarding/success.html'; }, 350);
+            return;
         }
 
+        const walletData = FinNexus.getWalletData(activeUser);
         const bar = document.getElementById('category-bar');
         bar.innerHTML = '';
-        
+
         walletData.categories.forEach((cat, index) => {
             const isActive = index === 0;
             const cls = isActive ? "bg-primary/20 border-primary text-primary font-black shadow-[0_0_20px_rgba(61,235,145,0.2)]" : "bg-white/5 border-white/10 text-slate-500 font-bold";
             bar.innerHTML += `<button onclick="selectCat('${cat.name}', this)" class="cat-pill flex-none px-6 py-2.5 rounded-full border transition-all uppercase text-[10px] ${cls}">${cat.name}</button>`;
-            if(isActive) selectedCategory = cat.name;
+            if (isActive) selectedCategory = cat.name;
         });
+        refreshBudgetIntelligence();
     });
 </script>
 </body>

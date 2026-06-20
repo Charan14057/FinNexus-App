@@ -7,6 +7,8 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link href="../../../css/globals.css" rel="stylesheet"/>
+    <script src="../../../js/finnexus-core.js"></script>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -122,7 +124,7 @@
     </footer>
 
     <script>
-        const activeUser = localStorage.getItem('fn_user');
+        const activeUser = FinNexus.getActiveUser();
 
         document.addEventListener('DOMContentLoaded', () => {
             // 1. DANGER HAPTICS (APK Android Support)
@@ -132,40 +134,39 @@
         });
 
         function exitToHome() {
-            sessionStorage.removeItem('pending_payment');
+            FinNexus.clearPendingPayment();
             window.location.href = '../../../home.html';
         }
 
         function reportAndExit() {
             if (!activeUser) return exitToHome();
 
-            const p = JSON.parse(sessionStorage.getItem('pending_payment')) || { 
+            const p = FinNexus.getPendingPayment() || JSON.parse(sessionStorage.getItem('pending_payment')) || { 
                 merchantName: "Unknown Threat", 
                 amount: "0.00" 
             };
 
-            // 2. USER-KEYED HISTORY LOGGING (Data Isolation)
-            const historyKey = `${activeUser}_history`;
-            const history = JSON.parse(localStorage.getItem(historyKey) || '[]');
-            
             const blockEntry = {
                 merchant: p.merchantName,
                 amount: p.amount,
                 date: new Date().toLocaleDateString('en-GB'),
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 category: 'Blocked',
-                isSafe: false 
+                isSafe: false,
+                status: 'BLOCKED'
             };
 
-            history.unshift(blockEntry);
-            localStorage.setItem(historyKey, JSON.stringify(history));
+            FinNexus.pushHistory(blockEntry, activeUser, 100);
+            if (p.merchantID) {
+                FinNexus.flagScam(p.merchantID, p.merchantName, 'Blocked by defender');
+            }
 
             const btn = document.getElementById('report-btn');
             btn.textContent = "THREAT REPORTED";
             btn.classList.add('opacity-50', 'pointer-events-none');
 
             setTimeout(() => {
-                alert("Threat Indexed. Secure link established with local enforcement authorities. Node blacklisted.");
+                FinNexus.toast('Threat indexed in local defender list.', 'error');
                 exitToHome();
             }, 1000);
         }

@@ -6,6 +6,8 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link href="../../css/globals.css" rel="stylesheet"/>
+    <script src="../../js/finnexus-core.js"></script>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -133,6 +135,12 @@
             <button onclick="showVerifyModal()" class="hero-btn w-full py-5 rounded-3xl text-black font-black text-sm tracking-[0.3em] uppercase active:scale-95 transition-all">
                 Finalize Settlement →
             </button>
+            <button onclick="flagAsScam()" class="w-full py-4 rounded-3xl border border-red-500/30 bg-red-500/10 text-red-300 font-black text-[10px] uppercase tracking-[0.2em]">
+                Flag Merchant As Scam
+            </button>
+            <button onclick="undoLast()" class="w-full py-4 rounded-3xl border border-white/10 bg-white/5 text-slate-300 font-black text-[10px] uppercase tracking-[0.2em]">
+                Undo Last Transaction
+            </button>
         </div>
     </div>
 
@@ -142,16 +150,17 @@
             <p class="text-slate-400 text-xs font-bold uppercase tracking-widest leading-relaxed">Did the external UPI transaction complete successfully?</p>
             <div class="flex flex-col gap-3">
                 <button onclick="finalize(true)" class="w-full py-4 bg-primary rounded-2xl text-black font-black uppercase text-xs tracking-widest">Yes, Settle Funds</button>
-                <button onclick="finalize(false)" class="w-full py-4 bg-white/5 border border-white/10 rounded-2xl text-slate-500 font-black uppercase text-xs tracking-widest">No, Payment Failed</button>
+                <button onclick="finalize('failed')" class="w-full py-4 bg-white/5 border border-white/10 rounded-2xl text-slate-300 font-black uppercase text-xs tracking-widest">Payment Failed</button>
+                <button onclick="finalize('cancelled')" class="w-full py-4 bg-white/5 border border-white/10 rounded-2xl text-slate-500 font-black uppercase text-xs tracking-widest">I Cancelled</button>
             </div>
         </div>
     </div>
 
 <script>
-    const activeUser = localStorage.getItem('fn_user');
+    const activeUser = FinNexus.getActiveUser();
 
     document.addEventListener('DOMContentLoaded', () => {
-        const p = JSON.parse(sessionStorage.getItem('pending_payment'));
+        const p = FinNexus.getPendingPayment() || JSON.parse(sessionStorage.getItem('pending_payment'));
         if (!p) { window.location.href = '../../home.html'; return; }
 
         // 1. POPULATE UI
@@ -179,14 +188,14 @@
         document.getElementById('verify-modal').classList.add('flex');
     }
 
-    function finalize(isSuccess) {
+    async function finalize(status) {
         if (!activeUser) return window.location.href = '../../index.html';
-        const p = JSON.parse(sessionStorage.getItem('pending_payment'));
+        const p = FinNexus.getPendingPayment() || JSON.parse(sessionStorage.getItem('pending_payment'));
 
-        if (isSuccess && p) {
+        if (status === true && p) {
             // A. SUBTRACT FROM USER BALANCE
-            let currentBal = parseFloat(localStorage.getItem(`${activeUser}_balance`) || 0);
-            localStorage.setItem(`${activeUser}_balance`, (currentBal - parseFloat(p.amount)).toFixed(2));
+            let currentBal = FinNexus.getBalance(activeUser);
+            FinNexus.setBalance(currentBal - parseFloat(p.amount), activeUser);
 
             // B. UPDATE USER CATEGORY SPENT
             const catKey = `${activeUser}_budget_${p.category.toLowerCase()}_spent`;
@@ -194,31 +203,56 @@
             localStorage.setItem(catKey, (currentSpent + parseFloat(p.amount)).toFixed(2));
 
             // C. LOG SECURE TRANSACTION
-            logToHistory(p, true);
+            const txnId = `FX-${Date.now()}`;
+            logToHistory(p, true, 'SUCCESS', txnId);
+            FinNexus.setLastSettlement({
+                user: activeUser,
+                txnId,
+                amount: p.amount,
+                category: p.category
+            });
+            FinNexus.vibrate('success');
         } else if (p) {
             // LOG FAILED ATTEMPT
-            logToHistory(p, false);
+            const normalizedStatus = status === 'cancelled' ? 'CANCELLED' : 'FAILED';
+            logToHistory(p, false, normalizedStatus);
+            FinNexus.vibrate('warning');
         }
 
-        sessionStorage.removeItem('pending_payment');
+        FinNexus.clearPendingPayment();
         window.location.href = '../../home.html';
     }
 
-    function logToHistory(p, isSafe) {
-        const historyKey = `${activeUser}_history`;
-        let history = JSON.parse(localStorage.getItem(historyKey) || '[]');
-        
-        history.unshift({
+    function logToHistory(p, isSafe, status, txnId = null) {
+        FinNexus.pushHistory({
             merchant: p.merchantName,
             amount: p.amount,
             category: p.category,
             date: new Date().toLocaleDateString('en-GB'),
             time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             isSafe: isSafe,
-            status: isSafe ? "SUCCESS" : "FAILED"
-        });
+            status: status || (isSafe ? "SUCCESS" : "FAILED"),
+            txnId
+        }, activeUser, 100);
+    }
 
-        localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 50)));
+    async function flagAsScam() {
+        const p = FinNexus.getPendingPayment() || JSON.parse(sessionStorage.getItem('pending_payment'));
+        if (!p?.merchantID) return;
+        const confirm = await FinNexus.showConfirm('Flag Scam', 'Mark this merchant as suspicious for future payments?', 'Flag', 'Cancel');
+        if (!confirm) return;
+        FinNexus.flagScam(p.merchantID, p.merchantName, 'Manual user report from payment review');
+        FinNexus.toast('Merchant flagged in Defender', 'warn');
+    }
+
+    async function undoLast() {
+        const result = FinNexus.undoLastSettlement(activeUser);
+        if (!result.ok) {
+            await FinNexus.showAlert(result.message, 'Undo unavailable');
+            return;
+        }
+        FinNexus.toast(result.message, 'success');
+        setTimeout(() => { window.location.href = '../../home.html'; }, 250);
     }
 </script>
 </body>
