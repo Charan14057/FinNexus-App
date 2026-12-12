@@ -43,7 +43,7 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME/fn.avd"
           printf "path=%s/fn.avd\ntarget=android-33\n" "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/fn.ini"
-          printf '%s\n' AvdId=fn abi.type=x86_64 hw.cpu.arch=x86_64 hw.cpu.ncore=2 hw.ramSize=2048 hw.lcd.width=720 hw.lcd.height=1440 hw.lcd.density=320 image.sysdir.1=system-images/android-33/default/x86_64/ disk.dataPartition.size=2048M tag.id=default target=android-33 > "$ANDROID_AVD_HOME/fn.avd/config.ini"
+          printf '%s\n' AvdId=fn abi.type=x86_64 hw.cpu.arch=x86_64 hw.cpu.ncore=2 hw.ramSize=1536 hw.lcd.width=540 hw.lcd.height=1080 hw.lcd.density=240 image.sysdir.1=system-images/android-33/default/x86_64/ disk.dataPartition.size=2048M tag.id=default target=android-33 > "$ANDROID_AVD_HOME/fn.avd/config.ini"
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd fn -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -no-metrics > "$RUNNER_TEMP/boot.log" 2>&1 &
           pid=$!
@@ -65,7 +65,7 @@ jobs:
           adb shell input text 587346
           adb shell input keyevent 66
           sleep 28
-          adb logcat -d -s FinTest:I > "$RUNNER_TEMP/probe.log"
+          timeout 20 adb logcat -d -s FinTest:I > "$RUNNER_TEMP/probe.log"
           cat "$RUNNER_TEMP/probe.log"
           grep -q "dashboard true" "$RUNNER_TEMP/probe.log"
           grep -q "encrypted block true" "$RUNNER_TEMP/probe.log"
