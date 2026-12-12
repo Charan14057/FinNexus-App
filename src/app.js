@@ -20,6 +20,8 @@ import {
   ChartPie,
   LockKeyhole,
   Smartphone,
+  ArrowLeft,
+  Flashlight,
 } from "lucide";
 import { registerPlugin, Capacitor } from "@capacitor/core";
 import {
@@ -35,8 +37,14 @@ import {
   sweep,
 } from "./core.mjs";
 import { transact } from "./store.mjs";
-import { stop, camera, photo } from "./scan.mjs";
-import list from "./demo.json";
+import { light, stop, camera, photo } from "./scan.mjs";
+import {
+  checks as list,
+  apps,
+  indianPhone,
+  historical,
+  demo,
+} from "./payments.mjs";
 const personal = window.FinLocal;
 function personalLaunch(link) {
   return new Promise((resolve, reject) => {
@@ -56,7 +64,7 @@ const rs = (n) =>
   "₹" + (n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
 const icon = (name) => `<i data-lucide="${name}"></i>`;
 const btn = (a, t, i = "", cls = "") =>
-  `<button type="button" class="${cls}" aria-label="${t || (a === "hide" ? "Toggle amounts" : "Close")}" data-a="${a}">${i ? icon(i) : ""}${t}</button>`;
+  `<button type="button" class="${cls}" aria-label="${t || (a === "hide" ? "Toggle amounts" : a === "torch" ? "Toggle flashlight" : a === "Home" ? "Back to Home" : "Close")}" data-a="${a}">${i ? icon(i) : ""}${t}</button>`;
 const field = (title, name, value = "", extra = "") =>
   `<label>${title}<input name="${name}" value="${esc(value)}" required maxlength="60" ${extra}></label>`;
 const cash = (title, name, value = "", extra = "") =>
@@ -70,7 +78,7 @@ const bar = (a, b) =>
 const menu = [
   ["Home", "house"],
   ["Wallet", "wallet"],
-  ["Pay", "scan-line"],
+
   ["Savings", "goal"],
   ["History", "history"],
 ];
@@ -113,6 +121,8 @@ function icons() {
       ChartPie,
       LockKeyhole,
       Smartphone,
+      ArrowLeft,
+      Flashlight,
     },
   });
 }
@@ -186,26 +196,111 @@ function oldProfile() {
     return null;
   }
 }
+
+let step = 0,
+  profile = {},
+  welcomeTimer;
+const mark = `<svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path fill="#b6f63b" d="M4 82 23 18H45L26 82Z"/><path fill="#6164ff" d="M23 18H48L77 82H52Z"/><path fill="#9299ff" d="M55 82 74 18H96L77 82Z"/></svg>`;
+const word = `<div class="brand">${mark}FinNexus</div>`;
+function ripple() {
+  return `<svg class="ribbon" viewBox="-160 -160 320 320" aria-hidden="true"><defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbfcff"/><stop offset=".3" stop-color="#baafff"/><stop offset=".53" stop-color="#5644ed"/><stop offset=".78" stop-color="#87d8fc"/><stop offset="1" stop-color="#d4ff74"/></linearGradient></defs>${Array.from({ length: 68 }, (_, i) => `<ellipse rx="${104 + 12 * Math.sin(i * 0.16)}" ry="${48 + i * 0.41}" cx="${Math.sin(i * 0.08) * 35}" cy="${i - 33}" fill="none" stroke="url(#silk)" stroke-width="1.6" transform="rotate(${i * 2.6 - 60})"/>`).join("")}</svg>`;
+}
+function preferenceCards(value) {
+  return Object.entries(apps)
+    .map(([key, title]) => {
+      const ready = personal?.available?.(key);
+      return `<label class="appOption ${key}"><span class="appIcon">${key === "choose" ? icon("smartphone") : key === "phonepe" ? "पे" : "G"}</span><span class="grow">${title}<small>${key === "choose" ? "Android app picker" : ready === undefined ? "Preference only in this browser" : ready ? "Ready for UPI handoff" : "Not available on this phone"}</small></span><input type="radio" name="preference" required value="${key}" ${value === key ? "checked" : ""}></label>`;
+    })
+    .join("");
+}
+function identity(v) {
+  return (
+    field(
+      "Your name",
+      "name",
+      v.name,
+      'autocomplete="off" placeholder="First name"',
+    ) +
+    field(
+      "Mobile number",
+      "phone",
+      v.phone,
+      'type="tel" inputmode="tel" autocomplete="off" placeholder="+91 98765 43210"',
+    )
+  );
+}
+function termsText() {
+  return `<div class="term"><b>${icon("wallet")} Your money stays yours</b><p>FinNexus never holds your money, debits your account or uses your UPI credentials. You approve payments in your UPI app.</p></div>
+ <div class="term"><b>${icon("lock-keyhole")} Stored here, no cloud sync</b><p>${personal ? "Your profile and ledger are encrypted on this phone." : "This browser stores your profile and ledger locally, without app-level encryption."} Clearing data erases them. Only payment details go to your chosen app after confirmation.</p></div>
+ <div class="term"><b>${icon("shield-check")} RBI safety guidance</b><p>Never share a PIN or OTP. You don’t need a UPI PIN to receive money. Report unauthorised debits to your bank immediately. For financial cyber fraud, call 1930.</p></div>
+ <small>Local checks cannot verify a recipient. FinNexus is independent of RBI. Outcomes are self-reported.</small>`;
+}
+function intro(n) {
+  clearTimeout(welcomeTimer);
+  step = n;
+  const target = $("#app");
+  if (n < 2) {
+    target.innerHTML = `<div class="intro"><div class="glow"></div>${n === 0 ? `<div class="formation">${mark}<h1>FinNexus</h1></div>` : `<div class="welcome"><small>Welcome to FinNexus</small><h1>One pause.<br><em>Smarter payments.</em></h1></div>`}</div>`;
+    welcomeTimer = setTimeout(() => intro(n + 1), n === 0 ? 3300 : 2000);
+    return;
+  }
+  const title = ["Your details", "Choose a UPI app", "Your privacy"][n - 2];
+  const sub = [
+    "One local profile. No OTP or bank login.",
+    "We’ll check availability now. No payment will start.",
+    "Terms & conditions",
+  ][n - 2];
+  const body =
+    n === 2
+      ? form("identity", identity(profile), "Continue")
+      : n === 3
+        ? form("chooseApp", preferenceCards(profile.preference), "Continue")
+        : form(
+            "agree",
+            termsText() +
+              `<label class="consent"><input type="checkbox" required name="terms"> I agree to these terms</label>`,
+            "Accept & open FinNexus",
+          );
+  target.innerHTML = `<div class="onboard"><aside>${word}${ripple()}<span>PRIVATE BY DESIGN</span></aside><article><div class="between">${n > 2 ? btn("previous", "Back", "arrow-left", "link") : word}<small>0${n - 1} / 03</small></div><progress max="3" value="${n - 1}"></progress><h1>${title}</h1><p>${sub}</p>${body}</article></div>`;
+  icons();
+  window.scrollTo(0, 0);
+}
+function start() {
+  if (s.termsVersion !== 3) {
+    const old = oldProfile();
+    profile = {
+      name: s.name || old?.name || "",
+      phone: s.phone || "",
+      preference: s.preference || "",
+    };
+    return intro(0);
+  }
+  step = 5;
+  hidden = s.hide;
+  render();
+  if (s.pending) pending();
+}
 function home() {
-  const enabled = s.cats.filter((c) => c.limit);
   const total = s.entries
     .filter((e) => e.status === "Paid" && cycle(e.time) === cycle(Date.now()))
     .reduce((a, e) => a + e.amount, 0);
-  return `${!s.rev && oldProfile() ? "<section>Earlier profile found. " + btn("legacy", "Review import") + "</section>" : ""}<div class="grid"><section class="hero">
- <div class="orbit"><img src="logo.svg" alt=""></div>
- <div class="eyebrow">Available to spend ${btn("hide", "", hidden ? "eye-off" : "eye", "link")}</div>
- <h1>${hidden ? "••••••" : rs(balance(s) - s.reserve)}</h1>
- <small>Manual balance · excludes virtual savings</small>
- <div class="actions">${btn("Pay", "Scan & pay", "scan-line", "primary")}${btn("balance", "Set balance", "plus")}</div>
- </section>
- <section class="def"><div class="between"><span class="tile">${icon("shield-check")}</span><span class="badge">Local checks</span></div><h2>Defender</h2><p>${s.blocked?.length || 0} personal blocks · 3 test IDs. No live fraud feed. Other recipients are unverified.</p>${btn("checks", "View security log", "chevron-right", "link")}</section>
- <section><div class="between"><h2>Spending</h2>${btn("Wallet", "Budgets", "chevron-right", "link")}</div>
- ${row("chart-pie", "This month", "Self-reported payments", hidden ? "••••" : rs(total))}
- ${row("goal", "Set aside", esc(s.goal || "Virtual savings"), hidden ? "••••" : rs(s.reserve))}
- ${enabled.length ? "" : btn("edit0", "Set a budget", "plus", "wide")}
- </section>
- <section><div class="between"><h2>Recent activity</h2>${btn("History", "See all", "chevron-right", "link")}</div>${hidden ? "<p>Amounts hidden</p>" : s.entries.length ? activity(s.entries.slice(0, 3)) : '<div class="empty">' + icon("history") + "<strong>No transactions yet</strong><small>Your payment records will appear here.</small></div>"}</section></div>`;
+  const amount = (n) => (hidden ? "••••" : rs(n));
+  const enabled = s.cats.filter((c) => c.limit);
+  const hour = new Date().getHours();
+  return `<div class="hello"><small>Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"},</small><h2>${esc(s.name.split(" ")[0])}</h2></div>
+ <div class="grid">
+ <section class="hero">${ripple()}<div class="eyebrow">Available to spend ${btn("hide", "", "eye" + (hidden ? "-off" : ""), "link")}</div>
+ <h1>${amount(balance(s) - s.reserve)}</h1>
+ ${btn("balance", "Set balance", "plus", "set")}
+ <button class="payNow" data-a="${s.pending ? "pending" : "Pay"}"><span>${icon("scan-line")}</span>${s.pending ? "Review pending" : "Scan & pay"}${icon("arrow-up-right")}</button></section>
+ <section class="summary"><div class="between"><h2>Money at a glance</h2>${btn("Wallet", "Budgets", "chevron-right", "link")}</div>
+ <div class="metrics"><button data-a="History"><span>${icon("arrow-up-right")}Spent this month</span><strong>${amount(total)}</strong></button>
+ <button data-a="Savings"><span>${icon("goal")}Set aside</span><strong>${amount(s.reserve)}</strong></button></div>
+ ${enabled.length ? (hidden ? "<small>Amounts hidden</small>" : budgets(false)) : btn("edit0", "Set a budget", "plus", "wide")}</section>
+ <section class="def"><span class="tile">${icon("shield-check")}</span><div class="grow"><strong>Defender</strong><small>${s.blocked?.length || 0} personal blocks · Offline checks</small></div>${btn("checks", "Log", "chevron-right", "link")}</section>
+ <section class="recent"><div class="between"><h2>Activity</h2>${btn("History", "See all", "chevron-right", "link")}</div>${hidden ? "<p>Amounts hidden</p>" : s.entries.length ? activity(s.entries.slice(0, 3)) : row("history", "No activity yet", "Your saved payments will appear here.")}</section></div>`;
 }
+
 function rules() {
   return list.concat((s.blocked || []).map((id) => ({ id })));
 }
@@ -221,26 +316,37 @@ function content() {
  <div class="actions">${btn("goal", "Edit goal", "goal")}${btn("allocate", "Set aside", "plus", "primary")}${btn("release", "Release")}</div><hr><h2>Monthly surplus</h2><p>Set aside unused monthly budgets from last month once, up to your available balance. Uses current limits.</p>${btn("sweep", "Review surplus")}<hr>${activity(s.entries.filter((e) => ["Release", "Reserve", "Surplus"].includes(e.status)))}</section>`;
   if (page === "History")
     return `<section><div class="actions">${["All", "Paid", "Other", "Security"].map((f) => btn("filter" + f, f, "", filter === f ? "primary" : "")).join("")}</div>${filter === "Security" ? s.events.map((e, i) => row("shield-alert", esc(e.pa), e.verdict + " · " + date(e.time) + (e.amount ? " · " + rs(e.amount) + " · " + esc(e.cat) : ""), e.flag ? "Flagged" : btn("flag" + i, "Flag locally", "", "link"))).join("") || "<p>No checks yet.</p>" : activity(s.entries.filter((e) => filter === "All" || (filter === "Paid") === (e.status === "Paid")))}</section>`;
+
   if (page === "Profile")
     return (
+      `<section><h2>Personal details</h2>${form("profile", identity(s) + `<label class="consent"><input type="checkbox" name="hide" ${s.hide ? "checked" : ""}> Hide home amounts at launch</label><hr><h2>UPI preference</h2>${preferenceCards(s.preference)}`, "Save profile")}</section>` +
       blockControls() +
-      `<section>${form("profile", field("Display name", "name", s.name) + '<label><input type="checkbox" name="hide" ' + (s.hide ? "checked" : "") + "> Hide amounts on Home at launch</label>", "Save profile")}<hr><h2>Privacy</h2><p>${personal ? "Android screen lock required. Records are encrypted on this phone. FinNexus locks after one minute in the background." : "One local browser profile. Anyone with access to this browser may see your data."} No bank connection, OTP, PIN or cloud sync. Clearing app data removes records.</p><p>Defender uses your blocked IDs and three test entries. No live fraud feed. Flags stay on this device.</p>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}</section>`
+      `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.0 · ${personal ? "Android Personal" : "Web"}</small></section>`
     );
-  return `<section class="pay"><div class="finder"><video muted playsinline hidden></video>${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Basic INR payment codes only</small></div><div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}<input hidden type="file" accept="image/*" id="file"></div><hr>
-
-${form("recipient", field("UPI ID or payment link", "raw", "", 'placeholder="name@bank" autocapitalize="off"'), "Check recipient")}<p>Only personal blocks and test IDs are checked. Confirm the recipient in your UPI app.</p></section>`;
+  return `<section class="pay"><div class="finder"><video muted playsinline hidden></video><div class="guide"></div><div class="ready">${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Fit one code inside the frame</small></div><div class="sweep"></div></div>
+ <div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}${btn("torch", "", "flashlight", "round")}<input hidden type="file" accept="image/*" id="file"></div>
+ <div class="or">or</div>${form("recipient", field("UPI ID or payment link", "raw", "", 'placeholder="name@bank" autocapitalize="off" autocomplete="off"'), "Check recipient")}
+ <div class="handoff">${icon("smartphone")} ${esc(apps[s.preference])}${btn("Profile", "Change", "", "link")}</div>
+ <small>Personal and historical blocks only. Verify the payee in your UPI app.</small></section>`;
 }
+let skipAuto = false;
 function render() {
   stop();
   $("#app").innerHTML =
-    `<header><div class="brand"><img src="logo.svg" alt="">FinNexus</div><nav>${menu.map(([t, i]) => btn(t, t, i, page === t ? "active" : "")).join("")}</nav>${btn("Profile", esc(s.name || "Profile"), "user-round", "profile")}</header>
- <main class="${page === "Home" ? "" : "narrow"}"><div class="title"><h2>${page === "Home" ? (s.name ? "Hello, " + esc(s.name) : "Overview") : page === "Pay" ? "New payment" : page}</h2><small>${icon("lock-keyhole")} On this device</small></div>
- ${s.pending ? `<section class="warn">Payment outcome unknown ${btn("pending", "Review payment", "chevron-right")}</section>` : ""}
+    `<header>${word}<nav>${menu.map(([t, i]) => btn(t, t, i, page === t ? "active" : "")).join("")}</nav><button class="avatar" data-a="Profile" aria-label="Profile">${esc(s.name[0]?.toUpperCase() || "F")}</button></header>
+ <main class="${page === "Home" ? "" : "narrow"}">${page === "Home" ? "" : `<div class="title">${btn("Home", "", "arrow-left", "round")}<h2>${page === "Pay" ? "Scan & pay" : page}</h2></div>`}
+ ${s.pending ? `<section class="warn">Check the last payment ${btn("pending", "Review", "chevron-right")}</section>` : ""}
  ${page === "Pay" && s.pending ? "" : content()}</main>`;
   icons();
+  if (page === "Pay" && !s.pending && personal?.cameraAllowed?.() && !skipAuto)
+    setTimeout(() => {
+      if (page === "Pay" && !modal && $("video")?.hidden)
+        run(() => action("camera"));
+    }, 100);
+
   const raw = $("[name=raw]");
   if (raw) {
-    raw.maxLength = 2048;
+    raw.maxLength = 4096;
     const b = $("#recipient button");
     b.disabled = true;
     raw.oninput = () => (b.disabled = !raw.value.trim());
@@ -276,7 +382,7 @@ async function recipient(raw) {
     return show(
       "block",
       "Payment blocked",
-      `<div class="danger">${esc(q.pa)}</div><p>${s.blocked?.includes(q.pa) ? "This ID is on your personal blocklist." : verdict === "Blocked" ? "Matched a sample entry. This is a test match, not proof of fraud." : "Test list unavailable."} No UPI app was opened.</p>${btn("flag0", "Flag locally", "shield-alert")}`,
+      `<div class="danger">${esc(q.pa)}</div><p>${historical.includes(q.pa) ? "This ID appeared in a historical Delhi Police donation warning (NCERT, 2021). Current ownership is unknown." : q.pa === demo ? "Demo ID. This offline check always stops before payment." : s.blocked?.includes(q.pa) ? "This ID is on your personal blocklist." : verdict === "Blocked" ? "Matched a sample entry. This is a test match, not proof of fraud." : "Test list unavailable."} No UPI app was opened.</p>${btn("flag0", "Flag locally", "shield-alert")}`,
     );
   }
   show(
@@ -311,7 +417,7 @@ function review(amount, cat) {
       form(
         "consent",
         `<label><input required type="checkbox" name="accept"> I checked the UPI ID independently</label>
- ${result.over || result.short ? `<div class="warn">${result.over ? "Over category budget by " + rs(result.over) + ". " : ""}${result.short ? "Above available balance." : ""}<label><input required type="checkbox" name="override"> I acknowledge this limit</label></div>` : ""}<p>${native ? "Choose your UPI app next." : handoff ? "Your browser may block external apps." : "Review only. Use Android to pay."}</p>`,
+ ${result.over || result.short ? `<div class="warn">${result.over ? "Over category budget by " + rs(result.over) + ". " : ""}${result.short ? "Above available balance." : ""}<label><input required type="checkbox" name="override"> I acknowledge this limit</label></div>` : ""}<p>${native ? (personal && s.preference !== "choose" ? "Continue with " + apps[s.preference] : "Choose your UPI app next.") : handoff ? "Your browser may block external apps." : "Review only. Use Android to pay."}</p>`,
         handoff ? "Open UPI app" : "Copy UPI ID",
       ),
   );
@@ -326,6 +432,13 @@ function pending() {
 }
 async function launch(f) {
   const { amount, cat, link, pa, id } = draft;
+  if (personal?.available?.(s.preference) === false) {
+    return show(
+      "missing",
+      "UPI app unavailable",
+      `<p>${esc(apps[s.preference])} cannot handle this request on this device. No payment started.</p>${btn("Profile", "Change preferred app", "smartphone", "primary")}`,
+    );
+  }
   const test = assess(s, q, amount, cat, rules());
   requireThat(
     link === test.link &&
@@ -372,6 +485,12 @@ async function launch(f) {
   pending();
 }
 async function action(a) {
+  if (a === "previous") return intro(step - 1);
+  if (a === "torch") return toast((await light()) ? "Flash on" : "Flash off");
+  if (a === "Pay") {
+    skipAuto = false;
+    return go("Pay");
+  }
   if (menu.some(([t]) => t === a) || a === "Profile") {
     filter = "All";
     return go(a);
@@ -410,6 +529,7 @@ async function action(a) {
     return go("Profile");
   }
   if (a === "upload") {
+    skipAuto = true;
     stop();
     $("video").hidden = true;
     const b = $('[data-a="camera"]');
@@ -418,6 +538,7 @@ async function action(a) {
     return $("#file").click();
   }
   if (a === "camera") {
+    skipAuto = true;
     const v = $("video");
     if (!v.hidden) {
       stop();
@@ -432,8 +553,10 @@ async function action(a) {
     camera(
       v,
       (x) => run(() => recipient(x)),
-      () => {
+      (error) => {
         v.hidden = true;
+        if (error?.message?.includes("More than one"))
+          return toast(error.message);
         render();
         if (personal)
           return show(
@@ -543,6 +666,27 @@ async function action(a) {
   }
 }
 async function submitForm(id, f) {
+  if (id === "identity") {
+    requireThat(f.name.trim().length > 0, "Enter your name.");
+    profile = { ...profile, name: f.name.trim(), phone: indianPhone(f.phone) };
+    return intro(3);
+  }
+  if (id === "chooseApp") {
+    requireThat(Object.hasOwn(apps, f.preference), "Choose your payment app.");
+    profile.preference = f.preference;
+    return intro(4);
+  }
+  if (id === "agree") {
+    requireThat(
+      f.terms && step === 4,
+      "Read and accept the terms to continue.",
+    );
+    await save((n) =>
+      Object.assign(n, profile, { termsVersion: 3, acceptedAt: Date.now() }),
+    );
+    profile = {};
+    return start();
+  }
   if (id === "blockId") {
     const pa = parse(f.id).pa;
     await save((n) => {
@@ -559,7 +703,13 @@ async function submitForm(id, f) {
     const name = f.name?.trim();
     if ("name" in f) requireThat(name, "Enter a name.");
     if (id === "profile") {
+      requireThat(
+        Object.hasOwn(apps, f.preference),
+        "Select your payment app.",
+      );
       n.name = name;
+      n.phone = indianPhone(f.phone);
+      n.preference = f.preference;
       n.hide = !!f.hide;
       return;
     }
@@ -664,6 +814,7 @@ if (channel)
     if (!busy)
       run(async () => {
         s = await transact();
+        if (step !== 5) return start();
         go(page);
         toast("Updated from another window");
       });
@@ -671,9 +822,7 @@ if (channel)
 transact()
   .then((data) => {
     s = data;
-    hidden = s.hide;
-    render();
-    if (s.pending) pending();
+    start();
   })
   .catch((e) => {
     $("#app").innerHTML =
@@ -684,6 +833,13 @@ if (!native && "serviceWorker" in navigator)
 
 window.fnBack = () => {
   if (busy) return true;
+  if (step !== 5) {
+    if (step > 2) {
+      intro(step - 1);
+      return true;
+    }
+    return false;
+  }
   if (modal) {
     close();
     return true;

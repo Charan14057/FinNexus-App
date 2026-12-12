@@ -14,44 +14,86 @@ export function money(raw, zero = false) {
 export function parse(raw) {
   raw = raw.trim();
   requireThat(
-    raw.length <= 2048 && !/[\x00-\x1f#]/.test(raw),
-    "Invalid payment data.",
+    raw.length > 0 && raw.length <= 4096 && !/[\x00-\x1f#]/.test(raw),
+    "Unreadable payment data. Try a single UPI QR.",
   );
   const q = {};
-  if (/^upi:\/\/pay\?/i.test(raw)) {
-    for (const field of raw.slice(10).split("&")) {
-      const i = field.indexOf("="),
-        key = field.slice(0, i).toLowerCase();
+  const isUri = /^upi:\/\/pay\?/i.test(raw);
+  if (isUri) {
+    const allowed = new Set(
+      "pa pn am cu mc tn tr tid mid msid mtid orgid mode purpose category ver mam url refurl qrmedium qrmid qrid sign".split(
+        " ",
+      ),
+    );
+    for (const part of raw.slice(10).split("&")) {
+      if (!part) continue;
+      const i = part.indexOf("="),
+        key = part.slice(0, i).toLowerCase();
       requireThat(
-        i > 0 &&
-          ["pa", "pn", "am", "cu", "mc", "tn", "tr"].includes(key) &&
-          !(key in q),
-        "Unsupported or duplicate QR field. Only basic UPI payment codes are supported.",
+        i > 0 && allowed.has(key) && !Object.hasOwn(q, key),
+        "Unsupported or repeated field. Use a standard UPI payment QR.",
       );
-      const v = decodeURIComponent(field.slice(i + 1).replace(/\+/g, " "));
+      let value;
+      try {
+        value = decodeURIComponent(part.slice(i + 1).replace(/\+/g, " "));
+      } catch {
+        throw Error("Damaged QR encoding. Request another code.");
+      }
       requireThat(
-        v.length <= 100 && !/[\p{Cc}\p{Cf}]/u.test(v),
+        !/[\p{Cc}\p{Cf}]/u.test(value) &&
+          value.length <= (key === "sign" ? 1024 : 256),
         "Invalid QR text.",
       );
-      q[key] = v;
+      q[key] = value;
     }
   } else q.pa = raw;
   requireThat(
-    /^[a-z0-9][a-z0-9._-]{1,126}@[a-z0-9]{2,64}$/i.test(q.pa || ""),
-    "Enter a valid UPI ID or scan a basic UPI payment QR.",
+    /^[a-z0-9][a-z0-9._-]{0,126}@[a-z0-9][a-z0-9.-]{1,63}$/i.test(q.pa || ""),
+    "Use a UPI ID or a UPI pay QR. Web links and other codes cannot start payments.",
   );
   requireThat(
-    (q.cu ?? "INR") === "INR" &&
-      (!("mc" in q) || /^\d{4}$/.test(q.mc)) &&
-      (!("tr" in q) || /^[\w.-]{1,40}$/.test(q.tr)),
-    "Unsupported currency or reference.",
+    !q.cu || q.cu.toUpperCase() === "INR",
+    "Only INR payments are supported.",
   );
-  if ("am" in q) money(q.am);
+  if ("sign" in q) {
+    requireThat(
+      q.sign.length >= 32 &&
+        raw.startsWith("upi://pay?") &&
+        q.cu === "INR" &&
+        /^\d{1,9}(\.\d{1,2})?$/.test(q.am || "") &&
+        q.pa === q.pa.toLowerCase() &&
+        ["pa", "cu", "am"].every((k) =>
+          raw
+            .slice(10)
+            .split("&")
+            .some((x) => x.startsWith(k + "=")),
+        ),
+      "Signed QR needs a fixed INR amount. Use the original QR in your trusted UPI app.",
+    );
+    Object.defineProperty(q, "original", { value: raw });
+  }
+  for (const k of Object.keys(q)) if (q[k] === "") delete q[k];
+  if (!q.original && q.mode === "02" && q.am && /^0+(\.0{1,2})?$/.test(q.am))
+    delete q.am;
+  if (q.am) money(q.am);
+  if (q.mam) money(q.mam, true);
+  requireThat(!q.mc || /^\d{4}$/.test(q.mc), "Invalid merchant category.");
+  for (const k of ["url", "refurl"])
+    if (q[k])
+      requireThat(
+        /^https:\/\/[^\s]+$/i.test(q[k]),
+        "Unsupported merchant link.",
+      );
   q.pa = q.pa.toLowerCase();
   return q;
 }
 export function uri(q, amount) {
+  requireThat(
+    !q.mam || amount >= money(q.mam, true),
+    "Below the QR minimum amount.",
+  );
   requireThat(!q.am || money(q.am) === amount, "QR amount mismatch.");
+  if (q.original) return q.original;
   return (
     "upi://pay?" +
     new URLSearchParams({

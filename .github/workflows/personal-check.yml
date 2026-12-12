@@ -1,7 +1,7 @@
 name: Personal Android smoke test
 on:
   push:
-    branches: [finnexus-v2]
+    branches: [finnexus-v2, finnexus-v3]
     paths: ['personal/**', 'src/**', 'public/**', '.github/workflows/personal-check.yml']
   workflow_dispatch:
 permissions:
@@ -35,7 +35,7 @@ jobs:
           export FN_KEY="$RUNNER_TEMP/test.p12" FN_PASSWORD_FILE="$RUNNER_TEMP/pw"
           openssl rand -hex 20 > "$FN_PASSWORD_FILE"
           keytool -genkeypair -alias test -keystore "$FN_KEY" -storepass:file "$FN_PASSWORD_FILE" -keyalg RSA -dname "CN=Emulator only" -validity 2
-          cp tests/DeviceProbe.java personal/
+          node scripts/qr-probe.mjs
           sed -i '/public void onPageFinished(WebView view,String url) {/a\                DeviceProbe.inspect(view);' personal/MainActivity.java
           personal/build.sh
       - name: Check installation and startup
@@ -64,7 +64,7 @@ jobs:
           sleep 5
           adb shell input text 587346
           adb shell input keyevent 66
-          sleep 18
+          sleep 28
           adb logcat -d -s FinTest:I > "$RUNNER_TEMP/probe.log"
           cat "$RUNNER_TEMP/probe.log"
           grep -q "dashboard true" "$RUNNER_TEMP/probe.log"

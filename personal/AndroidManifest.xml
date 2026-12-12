@@ -1,10 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.finnexus.personal"
- android:versionCode="20101" android:versionName="2.1.1">
+ android:versionCode="30000" android:versionName="3.0.0">
  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.CAMERA"/>
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
- <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="upi" android:host="pay"/></intent></queries>
+ <queries><package android:name="com.phonepe.app"/><package android:name="com.google.android.apps.nbu.paisa.user"/><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="upi" android:host="pay"/></intent></queries>
  <application android:label="FinNexus Personal" android:icon="@mipmap/icon" android:theme="@style/Personal"
   android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false"
   android:enableOnBackInvokedCallback="true">

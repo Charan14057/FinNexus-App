@@ -1,4 +1,4 @@
-# FinNexus Personal 2.1.1
+# FinNexus Personal 3.0.0
 
 Private evaluation build for Android 10 and later. Target SDK 36. The app ID com.finnexus.personal keeps the earlier com.finnexus.app installation and its records separate. The two APKs do not share storage or signing identities. The standalone shell uses the same web bundle as the browser product. The existing Capacitor target remains for compatibility and has different permissions and storage behavior. Its debug workflow does not produce this personal APK.
 
@@ -12,7 +12,7 @@ Tap Start camera to request the single runtime permission. If denied, use Upload
 
 The Android Keystore protects an AES-GCM key. Encrypted ledger data stays in the app's private no-backup directory. There is no cloud restore. Uninstalling, clearing data or losing access to the device key can permanently lose records. The app locks on a cold start and after one minute in the background. Screenshots are restricted. The Android credential prompt works locally. Never type a bank PIN or OTP into FinNexus.
 
-Defender compares exact IDs to three sample records plus personal blocks. It cannot verify recipient ownership or recognize all scams. This product can only review requests initiated inside FinNexus. Confirm the displayed ID and amount independently. The chooser passes a basic INR URI to an external handler. Use only a trusted handler. A launched app and a completed payment are separate events. A pending entry survives interruption. Do not retry an uncertain payment. Check payment history independently before recording an outcome. Only a self-reported Paid status deducts from the local balance.
+Defender compares exact IDs to historical advisory entries, demonstration records and personal blocks. It cannot verify recipient ownership or recognize all scams. This product can only review requests initiated inside FinNexus. Confirm the displayed ID and amount independently. The chooser passes a basic INR URI to an external handler. Use only a trusted handler. Preference is saved at setup. A launched app and a completed payment are separate events. A pending entry survives interruption. Do not retry an uncertain payment. Check payment history independently before recording an outcome. Only a self-reported Paid status deducts from the local balance.
 
 ## Build on Linux
 

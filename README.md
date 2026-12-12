@@ -1,3 +1,7 @@
+## FinNexus V3
+
+See [V3 setup, payment boundaries and references](V3.md) for the current Android Personal release. The original review baseline is documented below.
+
 # FinNexus · Android and web
 
 **For the separate signed Android Personal build**, see [personal/README.md](personal/README.md). It uses the shared UI and an offline Android shell with encrypted storage, device unlock and a single optional camera permission. The original Capacitor build instructions below apply only to the earlier target.

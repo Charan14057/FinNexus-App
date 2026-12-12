@@ -69,3 +69,46 @@ test("monthly sweep only once", () => {
   assert.equal(s.reserve, 2000);
   assert.throws(() => sweep(s));
 });
+import { checks, indianPhone, demo, historical } from "../src/payments.mjs";
+test("merchant QR preserves references and metadata", () => {
+  const q = parse(
+    "upi://pay?pa=shop%40ybl&pn=Tea%20Cafe&mc=5812&mode=02&orgid=000000&purpose=00&am=0.00&cu=INR&tr=A21&",
+  );
+  assert.equal(q.am, undefined);
+  const u = new URL(assess(state(), q, 500, "Food", checks).link);
+  assert.equal(u.searchParams.get("mode"), "02");
+  assert.equal(u.searchParams.get("tr"), "A21");
+  assert.equal(u.searchParams.get("am"), "5.00");
+});
+test("signed fixed QR is preserved exactly, never rewritten", () => {
+  const raw =
+    "upi://pay?pa=demo@bank&pn=Demo&cu=INR&am=45&sign=" + "A".repeat(70);
+  const q = parse(raw);
+  assert.equal(assess(state(), q, 4500, "Food", checks).link, raw);
+  assert.throws(() => assess(state(), q, 46, "Food", checks));
+});
+test("phone formats", () => {
+  assert.equal(indianPhone("+91 98765 01234"), "9876501234");
+  assert.throws(() => indianPhone("12345"));
+});
+test("personal demo and historical IDs always block", () => {
+  for (const pa of [...historical, demo])
+    assert.throws(() =>
+      assess(state(), parse(pa.toUpperCase()), 100, "Food", checks),
+    );
+});
+test("reject ambiguous or unsafe merchant fields", () => {
+  for (const x of [
+    "pa=x@bank&PA=xy@upi",
+    "pa=x@bank&url=javascript%3Ax",
+    "pa=x@bank&am=%00",
+    "pa=x@bank&tid=abc&tid=def",
+    "pa=xx@bank&pn=%E2%80%AE",
+  ])
+    assert.throws(() => parse("upi://pay?" + x));
+});
+test("zero placeholder in static mode still requires positive handoff amount", () => {
+  const q = parse("upi://pay?pa=cafe@bank&mode=02&am=0");
+  assert.throws(() => assess(state(), q, 0, "Food", checks));
+  assert.match(assess(state(), q, 1200, "Food", checks).link, /am=12.00/);
+});

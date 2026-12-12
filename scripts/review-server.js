@@ -6,6 +6,7 @@ const root = path.join(__dirname, "..", "www");
 const port = Number(process.env.PORT || 5173);
 
 const types = {
+  ".wasm": "application/wasm",
   ".woff2": "font/woff2",
   ".webmanifest": "application/manifest+json",
   ".html": "text/html; charset=utf-8",

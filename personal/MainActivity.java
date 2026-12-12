@@ -34,7 +34,7 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         vault = new Vault(this);
         container = new FrameLayout(this);
-        container.setBackgroundColor(Color.rgb(9,14,14));
+        container.setBackgroundColor(Color.rgb(16,17,37));
         unlock = new Button(this);
         unlock.setText("Unlock FinNexus");
         unlock.setOnClickListener(v -> authenticate());
@@ -134,7 +134,7 @@ public final class MainActivity extends Activity {
             unlock.setText("Update Android System WebView, then retry");
             return;
         }
-        web.setBackgroundColor(Color.rgb(9,14,14));
+        web.setBackgroundColor(Color.rgb(16,17,37));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
@@ -173,6 +173,7 @@ public final class MainActivity extends Activity {
                     String type;
                     switch(path) {
                         case "index.html":type="text/html";break;
+                        case "reader.wasm":type="application/wasm";break;
                         case "app.js":type="application/javascript";break;
                         case "font.woff2":type="font/woff2";break;
                         case "logo.svg":type="image/svg+xml";break;
@@ -225,7 +226,20 @@ public final class MainActivity extends Activity {
             r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
         else r.deny();
     }
+    private String target(String preference) {
+        if ("phonepe".equals(preference)) return "com.phonepe.app";
+        if ("gpay".equals(preference)) return "com.google.android.apps.nbu.paisa.user";
+        return null;
+    }
     public final class Local {
+        @JavascriptInterface public boolean available(String preference) {
+            if (!unlocked) return false;
+            Intent i = new Intent(Intent.ACTION_VIEW,Uri.parse("upi://pay")).setPackage(target(preference));
+            return i.resolveActivity(getPackageManager())!=null;
+        }
+        @JavascriptInterface public boolean cameraAllowed(){
+            return checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;
+        }
         @JavascriptInterface public String load(){
             if (unlocked) try {return vault.read();} catch(Exception ignored){}
             return "";
@@ -250,11 +264,12 @@ public final class MainActivity extends Activity {
                     if (!link.equals(pending.getString("link")) || !link.startsWith("upi://pay?") ||
                         u.getFragment()!=null || !pending.getString("pa").equals(u.getQueryParameter("pa")) ||
                         !"INR".equals(u.getQueryParameter("cu")) ||
-                        !java.math.BigDecimal.valueOf(pending.getLong("amount"),2).toPlainString().equals(u.getQueryParameter("am")))
+                        java.math.BigDecimal.valueOf(pending.getLong("amount"),2).compareTo(new java.math.BigDecimal(u.getQueryParameter("am")))!=0)
                         throw new IllegalArgumentException();
-                    Intent intent=new Intent(Intent.ACTION_VIEW,u);
+                    String preferred=target(state.optString("preference"));
+                    Intent intent=new Intent(Intent.ACTION_VIEW,u).setPackage(preferred);
                     if (intent.resolveActivity(getPackageManager())!=null) {
-                        startActivity(Intent.createChooser(intent,"Choose a trusted UPI app"));
+                        startActivity(preferred==null ? Intent.createChooser(intent,"Choose a trusted UPI app") : intent);
                         launched=true;
                     }
                 } catch(Exception ignored){}

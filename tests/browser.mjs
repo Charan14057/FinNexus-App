@@ -1,3 +1,4 @@
+import { setup } from "./onboard.js";
 import { chromium } from "@playwright/test";
 import qr from "qrcode";
 import { spawn } from "node:child_process";
@@ -24,18 +25,21 @@ test("mobile QR, consent, pending recovery, paid, cancellation, desktop and offl
     fill = (name, text) => p.fill("[name=" + name + "]", text);
   const url = "http://127.0.0.1:5128/";
   await p.goto(url);
+  await setup(p);
   await a("balance");
   await fill("amount", "500");
   await click("dialog form button");
   await a("edit0");
   await fill("amount", "10");
   await click("dialog form button");
+  await a("Home");
   await a("Pay");
   await fill("raw", "TEST@upi");
   await click("#recipient button");
   await p.waitForSelector(".danger");
   await a("flag0");
   await p.getByText("Flagged").waitFor();
+  await a("Home");
   await a("Pay");
   await p.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -43,6 +47,7 @@ test("mobile QR, consent, pending recovery, paid, cancellation, desktop and offl
   await p.context().setOffline(true);
   await p.reload();
   const upload = async () => {
+    await a("Home");
     await a("Pay");
     await p.setInputFiles("#file", {
       name: "test.png",
@@ -95,6 +100,7 @@ test("camera permission denial, simulated camera frames and desktop fallback", a
   const p = await browser.newPage();
   p.setDefaultTimeout(5000);
   await p.goto("http://127.0.0.1:5129/");
+  await setup(p);
   await p.click("[data-a=Pay]");
   await p.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -158,6 +164,7 @@ test("mock native intent failure leaves balance unchanged", async (t) => {
     };
   });
   await p.goto("http://127.0.0.1:5130/");
+  await setup(p);
   await p.click("[data-a=Pay]");
   await p.fill("[name=raw]", "sample@bank");
   await p.click("#recipient button");
