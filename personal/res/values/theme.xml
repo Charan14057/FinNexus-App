@@ -1,0 +1,9 @@
+<resources>
+ <color name="surface">#090e0e</color>
+ <style name="Personal" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:windowBackground">@color/surface</item>
+  <item name="android:colorAccent">#4ef2a2</item>
+  <item name="android:statusBarColor">@color/surface</item>
+  <item name="android:navigationBarColor">@color/surface</item>
+ </style>
+</resources>

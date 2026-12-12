@@ -37,8 +37,18 @@ import {
 import { transact } from "./store.mjs";
 import { stop, camera, photo } from "./scan.mjs";
 import list from "./demo.json";
+const personal = window.FinLocal;
+function personalLaunch(link) {
+  return new Promise((resolve, reject) => {
+    window.fnLaunch = (ok) => {
+      delete window.fnLaunch;
+      ok ? resolve() : reject(Error("No compatible UPI app"));
+    };
+    personal.pay(link);
+  });
+}
 const Upi = registerPlugin("Upi"),
-  native = Capacitor.getPlatform() === "android";
+  native = !!personal || Capacitor.getPlatform() === "android";
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -188,13 +198,19 @@ function home() {
  <small>Manual balance · excludes virtual savings</small>
  <div class="actions">${btn("Pay", "Scan & pay", "scan-line", "primary")}${btn("balance", "Set balance", "plus")}</div>
  </section>
- <section class="def"><div class="between"><span class="tile">${icon("shield-check")}</span><span class="badge">Test list · v1</span></div><h2>Defender</h2><p>Three sample IDs only. Every other recipient is unverified.</p>${btn("checks", "View security log", "chevron-right", "link")}</section>
+ <section class="def"><div class="between"><span class="tile">${icon("shield-check")}</span><span class="badge">Local checks</span></div><h2>Defender</h2><p>${s.blocked?.length || 0} personal blocks · 3 test IDs. No live fraud feed. Other recipients are unverified.</p>${btn("checks", "View security log", "chevron-right", "link")}</section>
  <section><div class="between"><h2>Spending</h2>${btn("Wallet", "Budgets", "chevron-right", "link")}</div>
  ${row("chart-pie", "This month", "Self-reported payments", hidden ? "••••" : rs(total))}
  ${row("goal", "Set aside", esc(s.goal || "Virtual savings"), hidden ? "••••" : rs(s.reserve))}
  ${enabled.length ? "" : btn("edit0", "Set a budget", "plus", "wide")}
  </section>
  <section><div class="between"><h2>Recent activity</h2>${btn("History", "See all", "chevron-right", "link")}</div>${hidden ? "<p>Amounts hidden</p>" : s.entries.length ? activity(s.entries.slice(0, 3)) : '<div class="empty">' + icon("history") + "<strong>No transactions yet</strong><small>Your payment records will appear here.</small></div>"}</section></div>`;
+}
+function rules() {
+  return list.concat((s.blocked || []).map((id) => ({ id })));
+}
+function blockControls() {
+  return `<section><h2>Blocked recipients</h2><p>Block a UPI ID on this device before a handoff.</p>${form("blockId", field("UPI ID", "id", "", "placeholder=name@bank"), "Block ID")}${(s.blocked || []).map((id, i) => row("shield-alert", esc(id), "Personal block", btn("unblock" + i, "Remove", "", "link"))).join("")}</section>`;
 }
 function content() {
   if (page === "Home") return home();
@@ -206,10 +222,13 @@ function content() {
   if (page === "History")
     return `<section><div class="actions">${["All", "Paid", "Other", "Security"].map((f) => btn("filter" + f, f, "", filter === f ? "primary" : "")).join("")}</div>${filter === "Security" ? s.events.map((e, i) => row("shield-alert", esc(e.pa), e.verdict + " · " + date(e.time) + (e.amount ? " · " + rs(e.amount) + " · " + esc(e.cat) : ""), e.flag ? "Flagged" : btn("flag" + i, "Flag locally", "", "link"))).join("") || "<p>No checks yet.</p>" : activity(s.entries.filter((e) => filter === "All" || (filter === "Paid") === (e.status === "Paid")))}</section>`;
   if (page === "Profile")
-    return `<section>${form("profile", field("Display name", "name", s.name) + '<label><input type="checkbox" name="hide" ' + (s.hide ? "checked" : "") + "> Hide amounts on Home at launch</label>", "Save profile")}<hr><h2>Privacy</h2><p>One local profile in this browser or app. Anyone with access to this device may see your data. No bank connection, OTP, PIN or cloud sync. Clearing app data removes records.</p><p>Defender v1 uses three bundled test entries. Flags stay on this device.</p>${btn("export", "Export local records")}</section>`;
+    return (
+      blockControls() +
+      `<section>${form("profile", field("Display name", "name", s.name) + '<label><input type="checkbox" name="hide" ' + (s.hide ? "checked" : "") + "> Hide amounts on Home at launch</label>", "Save profile")}<hr><h2>Privacy</h2><p>${personal ? "Android screen lock required. Records are encrypted on this phone. FinNexus locks after one minute in the background." : "One local browser profile. Anyone with access to this browser may see your data."} No bank connection, OTP, PIN or cloud sync. Clearing app data removes records.</p><p>Defender uses your blocked IDs and three test entries. No live fraud feed. Flags stay on this device.</p>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}</section>`
+    );
   return `<section class="pay"><div class="finder"><video muted playsinline hidden></video>${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Basic INR payment codes only</small></div><div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}<input hidden type="file" accept="image/*" id="file"></div><hr>
 
-${form("recipient", field("UPI ID or payment link", "raw", "", 'placeholder="name@bank" autocapitalize="off"'), "Check recipient")}<p>Defender uses test data. Confirm the recipient in your UPI app.</p></section>`;
+${form("recipient", field("UPI ID or payment link", "raw", "", 'placeholder="name@bank" autocapitalize="off"'), "Check recipient")}<p>Only personal blocks and test IDs are checked. Confirm the recipient in your UPI app.</p></section>`;
 }
 function render() {
   stop();
@@ -246,15 +265,18 @@ function go(p) {
 async function recipient(raw) {
   stop();
   $("video").hidden = true;
+  const b = $('[data-a="camera"]');
+  b.textContent = "Start camera";
+  b.setAttribute("aria-label", "Start camera");
   q = parse(raw);
-  const verdict = check(q.pa, list);
+  const verdict = check(q.pa, rules());
   await save((n) => n.events.unshift({ pa: q.pa, verdict, time: Date.now() }));
   if (verdict !== "Unverified") {
     navigator.vibrate?.(80);
     return show(
       "block",
       "Payment blocked",
-      `<div class="danger">${esc(q.pa)}</div><p>${verdict === "Blocked" ? "Matched a sample entry. This is a test match, not proof of fraud." : "Test list unavailable."} No UPI app was opened.</p>${btn("flag0", "Flag locally", "shield-alert")}`,
+      `<div class="danger">${esc(q.pa)}</div><p>${s.blocked?.includes(q.pa) ? "This ID is on your personal blocklist." : verdict === "Blocked" ? "Matched a sample entry. This is a test match, not proof of fraud." : "Test list unavailable."} No UPI app was opened.</p>${btn("flag0", "Flag locally", "shield-alert")}`,
     );
   }
   show(
@@ -271,8 +293,16 @@ async function recipient(raw) {
 }
 const handoff = native || /Android/i.test(navigator.userAgent);
 function review(amount, cat) {
-  const result = assess(s, q, amount, cat, list);
-  draft = { amount, cat, pa: q.pa, id: crypto.randomUUID(), ...result };
+  const result = assess(s, q, amount, cat, rules());
+  draft = {
+    amount,
+    cat,
+    pa: q.pa,
+    id:
+      crypto.randomUUID?.() ||
+      Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"),
+    ...result,
+  };
   show(
     "review",
     "Review payment",
@@ -296,7 +326,7 @@ function pending() {
 }
 async function launch(f) {
   const { amount, cat, link, pa, id } = draft;
-  const test = assess(s, q, amount, cat, list);
+  const test = assess(s, q, amount, cat, rules());
   requireThat(
     link === test.link &&
       f.accept &&
@@ -311,12 +341,27 @@ async function launch(f) {
   }
   await save((n) => {
     requireThat(!n.pending, "A payment is pending.");
-    n.pending = { id, pa, amount, cat, time: Date.now() };
-    n.events.unshift({ ...n.pending, verdict: "Unverified handoff requested" });
+    n.pending = {
+      id,
+      pa,
+      amount,
+      cat,
+      time: Date.now(),
+      ...(personal ? { link } : {}),
+    };
+    n.events.unshift({
+      id,
+      pa,
+      amount,
+      cat,
+      time: n.pending.time,
+      verdict: "Unverified handoff requested",
+    });
   });
   go("Home");
   try {
-    if (native) await Upi.open({ uri: link });
+    if (personal) await personalLaunch(link);
+    else if (native) await Upi.open({ uri: link });
     else location.href = link;
   } catch {
     await save((n) => finish(n, id, "Unavailable"));
@@ -351,15 +396,51 @@ async function action(a) {
     filter = "Security";
     return go("History");
   }
-  if (a === "upload") return $("#file").click();
+  if (a === "permissions") return personal?.settings();
+  if (a.startsWith("unblock")) {
+    const i = Number(a.slice(7));
+    return show(
+      "unblock",
+      "Remove personal block?",
+      `<p>${esc(s.blocked[i])} will be unverified unless also on the test list.</p>${btn("remove" + i, "Remove block")}`,
+    );
+  }
+  if (a.startsWith("remove")) {
+    await save((n) => n.blocked.splice(Number(a.slice(6)), 1));
+    return go("Profile");
+  }
+  if (a === "upload") {
+    stop();
+    $("video").hidden = true;
+    const b = $('[data-a="camera"]');
+    b.textContent = "Start camera";
+    b.setAttribute("aria-label", "Start camera");
+    return $("#file").click();
+  }
   if (a === "camera") {
     const v = $("video");
+    if (!v.hidden) {
+      stop();
+      v.hidden = true;
+      render();
+      return;
+    }
     v.hidden = false;
+    const scanButton = $('[data-a="camera"]');
+    scanButton.textContent = "Stop camera";
+    scanButton.setAttribute("aria-label", "Stop camera");
     camera(
       v,
       (x) => run(() => recipient(x)),
       () => {
         v.hidden = true;
+        render();
+        if (personal)
+          return show(
+            "denied",
+            "Camera unavailable",
+            `<p>Allow camera access in Android app permissions and check the camera privacy switch. You can also upload a QR or enter the UPI ID.</p>${btn("permissions", "Open app settings")}${btn("close", "Use manual entry")}`,
+          );
         toast(
           "Camera unavailable. Allow HTTPS camera access, upload a QR or enter a UPI ID.",
         );
@@ -462,6 +543,15 @@ async function action(a) {
   }
 }
 async function submitForm(id, f) {
+  if (id === "blockId") {
+    const pa = parse(f.id).pa;
+    await save((n) => {
+      n.blocked ??= [];
+      requireThat(!n.blocked.includes(pa), "Already blocked.");
+      n.blocked.push(pa);
+    });
+    return go("Profile");
+  }
   if (id === "recipient") return recipient(f.raw);
   if (id === "details") return review(money(f.amount), f.cat);
   if (id === "consent") return launch(f);
@@ -548,7 +638,10 @@ document.onclick = (e) => {
 document.onsubmit = (e) => {
   e.preventDefault();
   run(() =>
-    submitForm(e.target.id, Object.fromEntries(new FormData(e.target))),
+    submitForm(
+      e.target.getAttribute("id"),
+      Object.fromEntries(new FormData(e.target)),
+    ),
   );
 };
 $("dialog").oncancel = (e) => {
@@ -558,7 +651,12 @@ $("dialog").oncancel = (e) => {
 document.onvisibilitychange = () => {
   if (document.hidden) {
     stop();
-    if ($("video")) $("video").hidden = true;
+    if ($("video")) {
+      $("video").hidden = true;
+      const b = $('[data-a="camera"]');
+      b.textContent = "Start camera";
+      b.setAttribute("aria-label", "Start camera");
+    }
   }
 };
 if (channel)
@@ -577,6 +675,22 @@ transact()
     render();
     if (s.pending) pending();
   })
-  .catch((e) => toast("Unable to open local records. " + e.message));
+  .catch((e) => {
+    $("#app").innerHTML =
+      `<main><section><h2>Records unavailable</h2><p>${esc(e.message)}</p><p>Close and reopen FinNexus. Clearing storage erases your ledger.</p></section></main>`;
+  });
 if (!native && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js");
+
+window.fnBack = () => {
+  if (busy) return true;
+  if (modal) {
+    close();
+    return true;
+  }
+  if (page !== "Home") {
+    go("Home");
+    return true;
+  }
+  return false;
+};

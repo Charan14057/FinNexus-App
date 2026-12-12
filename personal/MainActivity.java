@@ -1,0 +1,250 @@
+package com.finnexus.personal;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
+import org.json.*;
+
+public final class MainActivity extends Activity {
+    private static final String ROOT = "https://appassets.androidplatform.net/";
+    private static final int AUTH=42, IMAGE=43, CAMERA=44;
+    private WebView web;
+    private FrameLayout container;
+    private Button unlock;
+    private Vault vault;
+    private PermissionRequest camera;
+    private ValueCallback<Uri[]> picker;
+    private boolean checking;
+    private volatile boolean unlocked;
+    private long backgroundAt = -1;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        vault = new Vault(this);
+        container = new FrameLayout(this);
+        container.setBackgroundColor(Color.rgb(9,14,14));
+        unlock = new Button(this);
+        unlock.setText("Unlock FinNexus");
+        unlock.setOnClickListener(v -> authenticate());
+        container.addView(unlock,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+        setContentView(container);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            container.setOnApplyWindowInsetsListener((view,insets) -> {
+                android.graphics.Insets p=insets.getInsets(WindowInsets.Type.systemBars() |
+                    WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(p.left,p.top,p.right,p.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        if (Build.VERSION.SDK_INT >= 33)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
+        authenticate();
+    }
+    @Override public void onBackPressed(){ back(); }
+    private void back() {
+        if (!unlocked || web == null) { finish(); return; }
+        web.evaluateJavascript("typeof window.fnBack==='function' && window.fnBack()",result->{
+            if (!"true".equals(result)) moveTaskToBack(true);
+        });
+    }
+    private void authenticate() {
+        if (checking || unlocked) return;
+        KeyguardManager km = getSystemService(KeyguardManager.class);
+        if (!km.isDeviceSecure()) {
+            unlock.setText("Set a device screen lock to use FinNexus");
+            unlock.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
+            return;
+        }
+        Intent prompt = km.createConfirmDeviceCredentialIntent("Unlock FinNexus","Use your device screen lock");
+        if (prompt == null) { unlock.setText("Unlock unavailable · tap to retry"); return; }
+        checking=true;
+        try { startActivityForResult(prompt,AUTH); }
+        catch (RuntimeException e) {checking=false;unlock.setText("Unlock unavailable · tap to retry");}
+    }
+    @Override protected void onStop() {
+        super.onStop();
+        if (unlocked) {
+            backgroundAt = SystemClock.elapsedRealtime();
+            if (web!=null) web.setVisibility(View.INVISIBLE);
+            handler.postDelayed(lock,60000);
+        }
+    }
+    private final Runnable lock = () -> {
+        if (backgroundAt < 0) return;
+        unlocked=false;
+        if (web!=null) {
+            if (picker!=null) {picker.onReceiveValue(null);picker=null;}
+            if (camera!=null) {camera.deny();camera=null;}
+            container.removeView(web);
+            web.destroy();
+            web=null;
+        }
+        unlock.setVisibility(View.VISIBLE);
+    };
+    @Override protected void onResume() {
+        super.onResume();
+        handler.removeCallbacks(lock);
+        if (backgroundAt>=0 && (SystemClock.elapsedRealtime()-backgroundAt>=60000 || getSystemService(KeyguardManager.class).isDeviceLocked())) lock.run();
+        backgroundAt=-1;
+        if (web!=null) web.setVisibility(View.VISIBLE);
+        if (!unlocked && getSystemService(KeyguardManager.class).isDeviceSecure()) {
+            unlock.setText("Unlock FinNexus");
+            unlock.setOnClickListener(v->authenticate());
+        }
+    }
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        unlocked=false;
+        if (web!=null) {container.removeView(web);web.destroy();web=null;}
+        super.onDestroy();
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data) {
+        super.onActivityResult(code,result,data);
+        if (code==AUTH) {
+            checking=false;
+            if (result==RESULT_OK) {
+                unlocked=true;
+                unlock.setVisibility(View.GONE);
+                openWeb();
+            }
+        } else if (code==IMAGE && picker!=null) {
+            Uri u = result==RESULT_OK && data!=null ? data.getData() : null;
+            picker.onReceiveValue(u!=null && "content".equals(u.getScheme()) ? new Uri[]{u} : null);
+            picker=null;
+        }
+    }
+    private void openWeb() {
+        try { web = new WebView(this); }
+        catch(RuntimeException e) {
+            unlocked=false;
+            unlock.setVisibility(View.VISIBLE);
+            unlock.setText("Update Android System WebView, then retry");
+            return;
+        }
+        web.setBackgroundColor(Color.rgb(9,14,14));
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setGeolocationEnabled(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view,String url) {
+                view.evaluateJavascript("typeof window.fnBack==='function'", result->{
+                    if (!"true".equals(result) && view==web) {
+                        message("App failed to start. Update Android System WebView and reopen FinNexus.");
+                    }
+                });
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                String url=req.getUrl().toString();
+                if (url.startsWith(ROOT)) {
+                    String path=url.substring(ROOT.length());
+                    String type;
+                    switch(path) {
+                        case "index.html":type="text/html";break;
+                        case "app.js":type="application/javascript";break;
+                        case "font.woff2":type="font/woff2";break;
+                        case "logo.svg":type="image/svg+xml";break;
+                        case "style.css":type="text/css";break;
+                        case "manifest.webmanifest":type="application/manifest+json";break;
+                        default:return denied();
+                    }
+                    try {return new WebResourceResponse(type,"UTF-8",getAssets().open(path));}
+                    catch(IOException e){return denied();}
+                }
+                return denied();
+            }
+            private WebResourceResponse denied(){
+                return new WebResourceResponse("text/plain","UTF-8",403,"Denied",null,new ByteArrayInputStream(new byte[0]));
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                String[] resources=r.getResources();
+                if (!unlocked || camera!=null || !ROOT.equals(r.getOrigin().toString().replaceAll("/+$","")+"/") ||
+                    resources.length!=1 || !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resources[0])) {
+                    r.deny();return;
+                }
+                if (checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) {
+                    r.grant(resources);return;
+                }
+                camera=r;
+                requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r){ if (camera==r) camera=null; }
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+                if (!unlocked || picker!=null) { callback.onReceiveValue(null);return true; }
+                picker=callback;
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                try {startActivityForResult(pick,IMAGE);}
+                catch (RuntimeException e){picker=null;callback.onReceiveValue(null);message("No image picker available. Enter a UPI ID.");}
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Local(),"FinLocal");
+        container.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        web.loadUrl(ROOT+"index.html");
+    }
+    private void message(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
+    @Override public void onRequestPermissionsResult(int request,String[] perms,int[] grants) {
+        super.onRequestPermissionsResult(request,perms,grants);
+        if (request!=CAMERA || camera==null) return;
+        PermissionRequest r=camera;camera=null;
+        if (unlocked && grants.length==1 && grants[0]==PackageManager.PERMISSION_GRANTED)
+            r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        else r.deny();
+    }
+    public final class Local {
+        @JavascriptInterface public String load(){
+            if (unlocked) try {return vault.read();} catch(Exception ignored){}
+            return "";
+        }
+        @JavascriptInterface public boolean save(String value){
+            if (unlocked) try {vault.write(value);return true;} catch(Exception ignored){}
+            return false;
+        }
+        @JavascriptInterface public void settings(){
+            runOnUiThread(()->{if(unlocked)startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:"+getPackageName())));});
+        }
+        @JavascriptInterface public void pay(String link){
+            runOnUiThread(()->{
+                if (!unlocked || web==null) return;
+                if (backgroundAt>=0) { web.evaluateJavascript("window.fnLaunch(false)",null); return; }
+                boolean launched=false;
+                try {
+                    JSONObject state = new JSONObject(vault.read());
+                    JSONObject pending = state.getJSONObject("pending");
+                    Uri u=Uri.parse(link);
+                    if (!link.equals(pending.getString("link")) || !link.startsWith("upi://pay?") ||
+                        u.getFragment()!=null || !pending.getString("pa").equals(u.getQueryParameter("pa")) ||
+                        !"INR".equals(u.getQueryParameter("cu")) ||
+                        !java.math.BigDecimal.valueOf(pending.getLong("amount"),2).toPlainString().equals(u.getQueryParameter("am")))
+                        throw new IllegalArgumentException();
+                    Intent intent=new Intent(Intent.ACTION_VIEW,u);
+                    if (intent.resolveActivity(getPackageManager())!=null) {
+                        startActivity(Intent.createChooser(intent,"Choose a trusted UPI app"));
+                        launched=true;
+                    }
+                } catch(Exception ignored){}
+                web.evaluateJavascript("window.fnLaunch("+launched+")",null);
+            });
+        }
+    }
+}

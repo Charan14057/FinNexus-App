@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.finnexus.personal"
+ android:versionCode="20100" android:versionName="2.1.0">
+ <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+ <uses-permission android:name="android.permission.CAMERA"/>
+ <uses-feature android:name="android.hardware.camera" android:required="false"/>
+ <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+ <queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="upi" android:host="pay"/></intent></queries>
+ <application android:label="FinNexus Personal" android:icon="@mipmap/icon" android:theme="@style/Personal"
+  android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false"
+  android:enableOnBackInvokedCallback="true">
+  <activity android:name=".MainActivity" android:launchMode="singleTask" android:exported="true"
+   android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|uiMode">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity>
+ </application>
+</manifest>

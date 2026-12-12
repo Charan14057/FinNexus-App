@@ -131,7 +131,8 @@ export function finish(s, id, status) {
       ),
     "Payment already closed.",
   );
-  s.entries.unshift({ ...s.pending, status });
+  const { link, ...record } = s.pending;
+  s.entries.unshift({ ...record, status });
   s.pending = null;
 }
 export function sweep(s, now = Date.now()) {

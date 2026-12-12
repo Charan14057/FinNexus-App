@@ -1,30 +1,31 @@
-✔ mobile QR, consent, pending recovery, paid, cancellation, desktop and offline (6828.359167ms)
-✔ camera permission denial, simulated camera frames and desktop fallback (2111.815999ms)
-✔ mock native intent failure leaves balance unchanged (1560.000954ms)
-✔ reject  (1.779391ms)
-✔ reject https://example.org (0.346645ms)
-✔ reject upi://pay?pa=aa@bb&pa=aa@cc (0.273253ms)
-✔ reject upi://pay?pa=aa@bb&cu=USD (0.571722ms)
-✔ reject upi://pay?pa=aa@bb&sign=abc (0.246028ms)
-✔ reject upi://pay?pa=%0aab@bb (0.093007ms)
-✔ reject upi://pay?pa=ab@bb&am=-1 (0.18841ms)
-✔ reject upi://pay?pa=ab@bb&am=0 (0.265317ms)
-✔ reject upi://pay?pa=ab@bb&am=1.009 (0.166605ms)
-✔ reject upi://pay?pa=ab@bb&am=1e3 (0.168222ms)
-✔ canonical INR and decoded fields (0.920123ms)
-✔ fail closed and exact match (0.905519ms)
-✔ Cancelled once (0.161847ms)
-✔ Failed once (0.045253ms)
-✔ Unknown once (0.035678ms)
-✔ Unavailable once (0.029681ms)
-✔ Paid once (2.79834ms)
-✔ week starting Monday (0.222465ms)
-✔ monthly sweep only once (0.273544ms)
-ℹ tests 22
+✔ mobile QR, consent, pending recovery, paid, cancellation, desktop and offline (7011.358184ms)
+✔ camera permission denial, simulated camera frames and desktop fallback (2815.51618ms)
+✔ mock native intent failure leaves balance unchanged (1569.262489ms)
+✔ reject  (3.593266ms)
+✔ reject https://example.org (0.296443ms)
+✔ reject upi://pay?pa=aa@bb&pa=aa@cc (1.061487ms)
+✔ reject upi://pay?pa=aa@bb&cu=USD (0.367001ms)
+✔ reject upi://pay?pa=aa@bb&sign=abc (0.326842ms)
+✔ reject upi://pay?pa=%0aab@bb (0.198918ms)
+✔ reject upi://pay?pa=ab@bb&am=-1 (0.785932ms)
+✔ reject upi://pay?pa=ab@bb&am=0 (0.549437ms)
+✔ reject upi://pay?pa=ab@bb&am=1.009 (0.308128ms)
+✔ reject upi://pay?pa=ab@bb&am=1e3 (0.343814ms)
+✔ canonical INR and decoded fields (1.660435ms)
+✔ fail closed and exact match (0.293759ms)
+✔ Cancelled once (0.203844ms)
+✔ Failed once (0.266597ms)
+✔ Unknown once (0.251532ms)
+✔ Unavailable once (0.062572ms)
+✔ Paid once (0.664427ms)
+✔ week starting Monday (0.195978ms)
+✔ monthly sweep only once (0.356066ms)
+✔ personal bridge simulation: block, restart, denial fallback, cancellation (3580.718874ms)
+ℹ tests 23
 ℹ suites 0
-ℹ pass 22
+ℹ pass 23
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 10901.539223
+ℹ duration_ms 12041.058669

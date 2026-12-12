@@ -1,5 +1,7 @@
 # FinNexus · Android and web
 
+**For the separate signed Android Personal build**, see [personal/README.md](personal/README.md). It uses the shared UI and an offline Android shell with encrypted storage, device unlock and a single optional camera permission. The original Capacitor build instructions below apply only to the earlier target.
+
 Development build from GitHub 740fa7f. The supplied ZIP pointed to 5c4e20b. The original product promise is a checkpoint before a payment. Defender screens the recipient and Saver evaluates the cost. The user decides whether to continue in an external payment app.
 
 **Use test data only.** The bundled list contains three samples from the prototype. No live fraud intelligence or bank verification is connected. Never treat an unlisted ID as safe. The Android build has not been verified on hardware.
@@ -41,7 +43,7 @@ On Windows run gradlew.bat assembleDebug. The debug output belongs under app/bui
 
 - Android first. Android web uses an external link that a browser can refuse. Desktop and other web platforms can check QR codes and copy a reviewed ID. No iOS native target.
 - The scanner decodes pixels locally. Basic INR upi://pay fields pa, pn, am, cu, mc, tn and tr are supported. Unknown, duplicate, signed and unsupported fields stop review. This subset will reject some merchant codes. Names are untrusted. A QR amount is locked.
-- Exact sample matches block. Other IDs require affirmative acknowledgement. A second acknowledgement covers budget or available-balance breaches. No automatic borrowing from savings. Flags are local annotations only. No verified feed, signed updates or external reports.
+- Exact sample and personal blocklist matches block. Other IDs require affirmative acknowledgement. A second acknowledgement covers budget or available-balance breaches. No automatic borrowing from savings. Flags are local annotations only. No verified feed, signed updates or external reports.
 - The native chooser opens an ACTION_VIEW intent. Launch, return, cancellation of a chooser and app callbacks cannot establish success. Resolve pending manually after checking the actual payment app. A self-reported paid entry is the only payment event that deducts funds. Check app history before retrying. No credentials, payment processing, refunds, bank balance or settlement queries.
 - One optional local display name per installation, with no authentication. IndexedDB stores one revisioned record for preferences, categories, events, pending attempt, history and reserve. Records and JSON exports are unencrypted. Android disables normal backup and screen capture. Shared devices are unsuitable. No sync across devices. Profile export is for inspection only.
 - If the old active profile exists on the same origin, review the optional name and balance import before the first write. Legacy history, categories and savings are left untouched and excluded. Preserve a backup before replacing an older installation.
