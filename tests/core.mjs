@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parse,
+  uri,
   money,
   assess,
   check,
@@ -111,4 +112,25 @@ test("zero placeholder in static mode still requires positive handoff amount", (
   const q = parse("upi://pay?pa=cafe@bank&mode=02&am=0");
   assert.throws(() => assess(state(), q, 0, "Food", checks));
   assert.match(assess(state(), q, 1200, "Food", checks).link, /am=12.00/);
+});
+test("merchant extensions and identical encoded repeats are unambiguous", () => {
+  const q = parse(
+    "upi://pay?pa=tea%40bank&PA=tea@bank&pn=Tea&pn=Tea&mc=5812&cu=INR&gstIn=ABC&qrType=STATIC&source=print&am=50&am=50",
+  );
+  assert.equal(q.pa, "tea@bank");
+  assert.equal(q.gstin, "ABC");
+  assert.doesNotMatch(uri(q, 5000), /source|qrtype/i);
+  assert.equal(new URL(uri(q, 5000)).searchParams.getAll("am").length, 1);
+});
+test("reject ambiguous or unsupported instructions with the field name", () => {
+  for (const part of [
+    "am=1&AM=2",
+    "pa=other@bank",
+    "cu=USD&cu=INR",
+    "mode=01&mode=02",
+    "mandate=1",
+    "redirect=foo",
+    "sign=" + "x".repeat(64) + "&pn=a&pn=a",
+  ])
+    assert.throws(() => parse("upi://pay?pa=test@bank&" + part), /field/);
 });

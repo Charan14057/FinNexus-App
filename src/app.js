@@ -62,7 +62,22 @@ const $ = (s) => document.querySelector(s),
     String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const rs = (n) =>
   "₹" + (n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
-const icon = (name) => `<i data-lucide="${name}"></i>`;
+const glyphs = {
+  house: "M3 3h8v10H3zM14 3h7v5h-7zM3 16h8v5H3zM14 11h7v10h-7z",
+  wallet: "M2 8l16-5v5M3 8h18v13H3zM21 12h-6v5h6M6 12h3",
+  goal: "M3 20h18M5 17V9h4v8M9 17V5h5v12M14 17v-6h5v6",
+  history: "M3 20V4m4 3h14M7 12h9M7 17h12",
+  "scan-line":
+    "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14v3h3",
+  flashlight: "M14 2 4 14h7l-1 8 10-13h-7z",
+  "shield-check": "M12 2 3 5v6q0 7 9 11 9-4 9-11V5zM8 11l3 3 5-6",
+  "image-up": "M3 8v13h18V8M7 15l3-3 4 4 3-3 4 4M12 10V2m-3 3 3-3 3 3",
+  camera: "M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+};
+const icon = (name) =>
+  glyphs[name]
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${glyphs[name]}"/></svg>`
+    : `<i data-lucide="${name}"></i>`;
 const btn = (a, t, i = "", cls = "") =>
   `<button type="button" class="${cls}" aria-label="${t || (a === "hide" ? "Toggle amounts" : a === "torch" ? "Toggle flashlight" : a === "Home" ? "Back to Home" : "Close")}" data-a="${a}">${i ? icon(i) : ""}${t}</button>`;
 const field = (title, name, value = "", extra = "") =>
@@ -200,10 +215,10 @@ function oldProfile() {
 let step = 0,
   profile = {},
   welcomeTimer;
-const mark = `<svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path fill="#b6f63b" d="M4 82 23 18H45L26 82Z"/><path fill="#6164ff" d="M23 18H48L77 82H52Z"/><path fill="#9299ff" d="M55 82 74 18H96L77 82Z"/></svg>`;
+const mark = `<svg class="symbol" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#f45b2a" d="M5 88V52A45 45 0 0 1 50 7V30A22 22 0 0 0 28 52V88Z"/><path fill="#ffab44" d="M36 88V52A14 14 0 0 1 50 38H64V61H59V88Z"/><path fill="#c8441a" d="M58 7H95V30H58Z"/></svg>`;
 const word = `<div class="brand">${mark}FinNexus</div>`;
 function ripple() {
-  return `<svg class="ribbon" viewBox="-160 -160 320 320" aria-hidden="true"><defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbfcff"/><stop offset=".3" stop-color="#baafff"/><stop offset=".53" stop-color="#5644ed"/><stop offset=".78" stop-color="#87d8fc"/><stop offset="1" stop-color="#d4ff74"/></linearGradient></defs>${Array.from({ length: 68 }, (_, i) => `<ellipse rx="${104 + 12 * Math.sin(i * 0.16)}" ry="${48 + i * 0.41}" cx="${Math.sin(i * 0.08) * 35}" cy="${i - 33}" fill="none" stroke="url(#silk)" stroke-width="1.6" transform="rotate(${i * 2.6 - 60})"/>`).join("")}</svg>`;
+  return `<svg class="ribbon" viewBox="-160 -160 320 320" aria-hidden="true"><defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1ce"/><stop offset=".3" stop-color="#ffc679"/><stop offset=".53" stop-color="#e95128"/><stop offset=".78" stop-color="#f5a44b"/><stop offset="1" stop-color="#fff2ce"/></linearGradient></defs>${Array.from({ length: 68 }, (_, i) => `<ellipse rx="${104 + 12 * Math.sin(i * 0.16)}" ry="${48 + i * 0.41}" cx="${Math.sin(i * 0.08) * 35}" cy="${i - 33}" fill="none" stroke="url(#silk)" stroke-width="1.6" transform="rotate(${i * 2.6 - 60})"/>`).join("")}</svg>`;
 }
 function preferenceCards(value) {
   return Object.entries(apps)
@@ -289,12 +304,19 @@ function home() {
   const hour = new Date().getHours();
   return `<div class="hello"><small>Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"},</small><h2>${esc(s.name.split(" ")[0])}</h2></div>
  <div class="grid">
- <section class="hero">${ripple()}<div class="eyebrow">Available to spend ${btn("hide", "", "eye" + (hidden ? "-off" : ""), "link")}</div>
+ <section class="hero"><div class="vista"><svg viewBox="0 0 410 190" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffb22b"/><stop offset="1" stop-color="#fc4519"/></linearGradient></defs>
+<circle cx="318" cy="87" r="53" fill="url(#sun)"/>
+<path fill="#f6b068" d="M0 150Q100 110 190 139T410 72V190H0"/>
+<path fill="#ec6c36" d="M0 138Q60 123 153 147T308 125T410 104V190H0"/>
+<path fill="#ad3b22" d="M0 166Q115 117 230 159T410 127V190H0"/>
+<path fill="#572621" d="M0 188Q100 149 212 174T410 144V190H0"/>
+${Array.from({ length: 13 }, (_, i) => `<path fill="none" stroke="#fff1c9" opacity=".46" stroke-width=".8" d="M0 ${175 + i * 4}Q120 ${115 + i * 5} 212 ${162 + i * 3}T410 ${130 + i * 4}"/>`).join("")}
+<path d="M252 51q7 -3 11 2q1 -7 9 -8m-4 21q5 -2 8 1q1 -4 6 -5" fill="none" stroke="#41241a" stroke-width="1.5"/></svg></div><div class="eyebrow">Available to spend ${btn("hide", "", "eye" + (hidden ? "-off" : ""), "link")}</div>
  <h1>${amount(balance(s) - s.reserve)}</h1>
  ${btn("balance", "Set balance", "plus", "set")}
  <button class="payNow" data-a="${s.pending ? "pending" : "Pay"}"><span>${icon("scan-line")}</span>${s.pending ? "Review pending" : "Scan & pay"}${icon("arrow-up-right")}</button></section>
- <section class="summary"><div class="between"><h2>Money at a glance</h2>${btn("Wallet", "Budgets", "chevron-right", "link")}</div>
- <div class="metrics"><button data-a="History"><span>${icon("arrow-up-right")}Spent this month</span><strong>${amount(total)}</strong></button>
+ <section class="summary"><div class="between"><h2>This month</h2>${btn("Wallet", "Budgets", "chevron-right", "link")}</div>
+ <div class="metrics"><button data-a="History"><span>${icon("arrow-up-right")}Spent</span><strong>${amount(total)}</strong></button>
  <button data-a="Savings"><span>${icon("goal")}Set aside</span><strong>${amount(s.reserve)}</strong></button></div>
  ${enabled.length ? (hidden ? "<small>Amounts hidden</small>" : budgets(false)) : btn("edit0", "Set a budget", "plus", "wide")}</section>
  <section class="def"><span class="tile">${icon("shield-check")}</span><div class="grow"><strong>Defender</strong><small>${s.blocked?.length || 0} personal blocks · Offline checks</small></div>${btn("checks", "Log", "chevron-right", "link")}</section>
@@ -323,8 +345,8 @@ function content() {
       blockControls() +
       `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.0 · ${personal ? "Android Personal" : "Web"}</small></section>`
     );
-  return `<section class="pay"><div class="finder"><video muted playsinline hidden></video><div class="guide"></div><div class="ready">${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Fit one code inside the frame</small></div><div class="sweep"></div></div>
- <div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}${btn("torch", "", "flashlight", "round")}<input hidden type="file" accept="image/*" id="file"></div>
+  return `<section class="pay"><div class="finder"><video muted playsinline hidden></video><div class="guide"></div>${btn("torch", "", "flashlight", "round")}<div class="ready">${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Fit one code inside the frame</small></div><div class="sweep"></div></div>
+ <div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}<input hidden type="file" accept="image/*" id="file"></div>
  <div class="or">or</div>${form("recipient", field("UPI ID or payment link", "raw", "", 'placeholder="name@bank" autocapitalize="off" autocomplete="off"'), "Check recipient")}
  <div class="handoff">${icon("smartphone")} ${esc(apps[s.preference])}${btn("Profile", "Change", "", "link")}</div>
  <small>Personal and historical blocks only. Verify the payee in your UPI app.</small></section>`;
@@ -486,7 +508,11 @@ async function launch(f) {
 }
 async function action(a) {
   if (a === "previous") return intro(step - 1);
-  if (a === "torch") return toast((await light()) ? "Flash on" : "Flash off");
+  if (a === "torch") {
+    if ($("video").hidden) await action("camera");
+    if ($("video") && !$("video").hidden) await light();
+    return;
+  }
   if (a === "Pay") {
     skipAuto = false;
     return go("Pay");
@@ -550,13 +576,15 @@ async function action(a) {
     const scanButton = $('[data-a="camera"]');
     scanButton.textContent = "Stop camera";
     scanButton.setAttribute("aria-label", "Stop camera");
-    camera(
+    await camera(
       v,
       (x) => run(() => recipient(x)),
       (error) => {
         v.hidden = true;
-        if (error?.message?.includes("More than one"))
+        if (error?.message?.includes("More than one")) {
+          render();
           return toast(error.message);
+        }
         render();
         if (personal)
           return show(
@@ -781,6 +809,9 @@ async function run(fn) {
     busy = false;
   }
 }
+document.addEventListener("torchfailed", () =>
+  toast("Flash unavailable. Camera restarted without light."),
+);
 document.onclick = (e) => {
   const b = e.target.closest("[data-a]");
   if (b) run(() => action(b.dataset.a));

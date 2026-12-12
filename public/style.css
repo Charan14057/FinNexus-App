@@ -8,13 +8,13 @@
   box-sizing: border-box;
 }
 :root {
-  --ink: #101125;
-  --bg: #f4f5fb;
-  --sub: #626680;
-  --blue: #4940ed;
-  --lime: #c3ff4c;
-  --line: #e7e8f1;
-  --ice: #eeefff;
+  --ink: #271f1c;
+  --bg: #f9f5ec;
+  --sub: #75655b;
+  --blue: #ab381a;
+  --lime: #ffb353;
+  --line: #e7dccf;
+  --ice: #f9e7d8;
   --pad: clamp(18px, 3vw, 30px);
   font:
     15px Manrope,
@@ -97,7 +97,7 @@ button:disabled {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid #8889ff;
+  outline: 3px solid #ff8655;
 }
 .primary {
   background: var(--blue);
@@ -350,7 +350,7 @@ section h1 {
   align-items: stretch;
 }
 .metrics button {
-  background: #f3f3fc;
+  background: #f3ebe0;
   flex: 1;
   flex-direction: column;
   align-items: flex-start;
@@ -360,7 +360,7 @@ section h1 {
   border-radius: 20px;
 }
 .metrics button + button {
-  background: #eaf9e9;
+  background: #f3ebe0;
 }
 .metrics span {
   color: var(--sub);
@@ -381,7 +381,7 @@ section h1 {
   display: flex;
   align-items: center;
   gap: 14px;
-  background: #e4e6ff;
+  background: #f2dfcb;
   grid-column: 1;
   padding: 19px 23px;
 }
@@ -442,7 +442,7 @@ progress {
   overflow: hidden;
 }
 progress::-webkit-progress-bar {
-  background: #edf0f7;
+  background: #e8ddd0;
 }
 progress::-webkit-progress-value {
   background: var(--blue);
@@ -460,7 +460,7 @@ select {
   font-size: 16px;
   font-weight: 550;
   padding: 16px 15px;
-  background: #f5f6fb;
+  background: #f8f1e7;
   border: 1px solid var(--line);
   margin-top: 7px;
 }
@@ -571,7 +571,7 @@ video {
   color: var(--lime);
 }
 .ready small {
-  color: #d1d3ff;
+  color: #ffd8b5;
 }
 .guide {
   position: absolute;
@@ -653,7 +653,7 @@ video:not([hidden]) ~ .sweep {
   position: absolute;
   width: 110vmin;
   height: 110vmin;
-  background: radial-gradient(circle, #4743ff44, transparent 68%);
+  background: radial-gradient(circle, #d9592444, transparent 68%);
   animation: pop 3s both;
 }
 .formation,
@@ -681,7 +681,7 @@ video:not([hidden]) ~ .sweep {
   animation: enter 0.45s both;
 }
 .welcome small {
-  color: #d2d0ff;
+  color: #f4ddc1;
   font-size: 16px;
   margin-bottom: 16px;
 }
@@ -699,7 +699,7 @@ aside {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(130deg, #141437, #5242ef);
+  background: linear-gradient(130deg, #271f1c, #a6381a);
   color: white;
   padding: 48px;
   display: flex;
@@ -958,9 +958,231 @@ article .brand {
     background: repeating-radial-gradient(
       ellipse at center,
       transparent 0 7px,
-      #5143eb22 8px 9px
+      #b6371422 8px 9px
     );
     mask-image: radial-gradient(ellipse, #000, transparent 70%);
     transform: rotate(-12deg);
+  }
+}
+/* Warm paper, ink and a sunrise cut into contour lines. */
+button,
+input,
+select,
+.tile,
+.appOption,
+article,
+dialog,
+section,
+.metrics button {
+  border-radius: 12px;
+}
+section {
+  box-shadow: none;
+}
+.hello {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+.hello small,
+.hello h2 {
+  font-size: 17px;
+  letter-spacing: -0.4px;
+  color: var(--ink);
+}
+.hero {
+  background: #f8e5c8;
+  color: var(--ink);
+  padding: 0;
+  min-height: 0;
+  border-radius: 20px;
+}
+.vista {
+  position: absolute;
+  inset: 0 0 68px;
+  z-index: -1;
+  overflow: hidden;
+}
+.vista svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+}
+.vista circle {
+  animation: rise 0.85s cubic-bezier(0.15, 0.65, 0.35, 1) both;
+}
+@keyframes rise {
+  from {
+    transform: translateY(75px);
+    opacity: 0.4;
+  }
+}
+.hero .eyebrow,
+.hero .link {
+  color: #593629;
+}
+.hero .eyebrow {
+  margin: 14px 0 0 22px;
+  font-size: 13px;
+}
+.hero h1 {
+  font-size: clamp(30px, 8.6vw, 47px);
+  margin: -2px 0 5px;
+  padding: 0 22px;
+  letter-spacing: -0.06em;
+  text-shadow: 0 0 10px #f8e5c8;
+}
+.hero .set {
+  margin: 0 0 62px 22px;
+  color: var(--ink);
+  background: #fff7e7da;
+  padding: 7px 11px;
+  min-height: 36px;
+}
+.payNow {
+  background: var(--ink);
+  color: #fff8ea;
+  border-radius: 0;
+  box-shadow: none;
+  height: 69px;
+  padding: 12px 22px;
+  font-size: 19px;
+}
+.payNow span {
+  width: 41px;
+  height: 41px;
+  background: #ff773f;
+  color: #251c17;
+  border-radius: 10px;
+}
+.payNow span svg {
+  width: 25px;
+  height: 25px;
+}
+.payNow:after {
+  opacity: 0.23;
+}
+.summary,
+.recent {
+  background: none;
+  padding: 0 2px;
+}
+.summary .metrics {
+  gap: 0;
+  padding: 14px 0;
+  margin: 5px 0;
+  border-block: 1px solid var(--line);
+}
+.summary .metrics button {
+  background: none;
+  border-radius: 0;
+  padding: 2px 10px;
+  gap: 6px;
+}
+.summary .metrics button + button {
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+.metrics span {
+  font-size: 13px;
+  color: var(--sub);
+}
+.metrics svg {
+  color: var(--blue);
+}
+.summary .wide {
+  margin: 0;
+  background: transparent;
+  border: 1px dashed #c6aa8c;
+}
+.def {
+  background: #efe7d7;
+  border-radius: 12px;
+}
+.def .tile {
+  background: var(--ink);
+  color: var(--lime);
+}
+nav {
+  background: #fffaf1;
+}
+nav .active,
+nav .active svg {
+  color: var(--blue);
+  background: none;
+}
+nav .active {
+  box-shadow: inset 0 -3px var(--blue);
+  border-radius: 0;
+}
+.pay {
+  padding: 0;
+  background: none;
+}
+.finder {
+  background: radial-gradient(ellipse at bottom, #703924, #241d19 76%);
+  margin: 0;
+  border-radius: 18px;
+  height: clamp(245px, 40dvh, 425px);
+}
+.finder .round {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  background: #221811d9;
+  color: white;
+  border: 1px solid #ffffff66;
+  z-index: 2;
+}
+.finder .round[aria-pressed="true"] {
+  background: #ffb353;
+  color: var(--ink);
+}
+.finder .round[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.lit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pay .actions button {
+  flex: 1;
+  padding: 10px 5px;
+  font-size: 14px;
+}
+.guide {
+  border-width: 2px;
+}
+@media (max-width: 760px) {
+  nav {
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom));
+  }
+  header {
+    padding-top: 16px;
+  }
+  .grid {
+    gap: 15px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .symbol {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vista circle {
+    animation: none;
   }
 }

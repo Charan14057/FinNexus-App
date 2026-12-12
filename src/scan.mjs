@@ -9,6 +9,11 @@ let serial = 0,
   canvas;
 export function stop() {
   serial++;
+  if (nativeMode) window.FinLocal.stopLit();
+  nativeMode = false;
+  session = null;
+  document.querySelector(".lit")?.remove();
+  indicator(false);
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   if (activeVideo) {
@@ -17,13 +22,113 @@ export function stop() {
   }
   activeVideo = null;
 }
+let session,
+  nativeMode = false,
+  torchOn = false;
+function indicator(on) {
+  torchOn = on;
+  document
+    .querySelector('[data-a="torch"]')
+    ?.setAttribute("aria-pressed", String(on));
+}
 export async function light() {
-  const t = stream?.getVideoTracks()[0];
-  if (!t?.getCapabilities?.().torch)
-    throw Error("Flash is unavailable on this camera.");
-  const torch = !t.getSettings().torch;
-  await t.applyConstraints({ advanced: [{ torch }] });
-  return torch;
+  if (!session) throw Error("Start the camera first.");
+  const { video, done, fail } = session;
+  if (nativeMode) {
+    stop();
+    await camera(video, done, fail);
+    return false;
+  }
+  const t = stream?.getVideoTracks()[0],
+    id = serial;
+  if (!t) throw Error("Camera is starting. Try again in a moment.");
+  const wanted = !torchOn;
+  try {
+    await t.applyConstraints({ advanced: [{ torch: wanted }] });
+    if (id !== serial) return;
+    if (t.getSettings().torch === wanted) {
+      indicator(wanted);
+      return wanted;
+    }
+  } catch {}
+  if (id !== serial) return;
+  if (!wanted) {
+    await camera(video, done, fail);
+    return false;
+  }
+  if (!window.FinLocal?.startLit)
+    throw Error(
+      "Torch control unavailable. Try the rear camera or upload a QR.",
+    );
+  stop();
+  const token = serial;
+  activeVideo = video;
+  session = { video, done, fail };
+  video.hidden = false;
+  nativeMode = true;
+  const preview = document.createElement("canvas"),
+    source = document.createElement("canvas");
+  preview.className = "lit";
+  video.after(preview);
+  let last = Date.now();
+  async function read() {
+    if (token !== serial) return;
+    try {
+      const packet = window.FinLocal.litFrame();
+      if (packet === "error" || Date.now() - last > 4500)
+        throw Error("Torch unavailable. Restarting the camera.");
+      if (packet) {
+        last = Date.now();
+        const [width, height, angle, data] = packet.split(","),
+          w = +width,
+          h = +height,
+          a = +angle;
+        const y = atob(data);
+        source.width = w;
+        source.height = h;
+        const ctx = source.getContext("2d"),
+          frame = ctx.createImageData(w, h);
+        for (let i = 0, j = 0; i < y.length; i++, j += 4) {
+          frame.data[j] =
+            frame.data[j + 1] =
+            frame.data[j + 2] =
+              y.charCodeAt(i);
+          frame.data[j + 3] = 255;
+        }
+        ctx.putImageData(frame, 0, 0);
+        preview.width = a % 180 ? h : w;
+        preview.height = a % 180 ? w : h;
+        const p = preview.getContext("2d");
+        p.translate(preview.width / 2, preview.height / 2);
+        p.rotate((a * Math.PI) / 180);
+        p.drawImage(source, -w / 2, -h / 2);
+        if (!torchOn) indicator(true);
+        const text = await decode(source, w, h, 1280, w / h);
+        if (token !== serial) return;
+        if (text) {
+          stop();
+          done(text);
+          return;
+        }
+      }
+      setTimeout(read, packet ? 50 : 90);
+    } catch (e) {
+      if (token !== serial) return;
+      stop();
+      if (e.message.includes("More than one")) {
+        fail(e);
+        return;
+      }
+      camera(video, done, fail);
+      document.dispatchEvent(new Event("torchfailed"));
+    }
+  }
+  setTimeout(() => {
+    if (token === serial) {
+      window.FinLocal.startLit();
+      setTimeout(read, 160);
+    }
+  }, 340);
 }
 async function decode(source, w, h, limit, ratio) {
   if (!w || !h) return;
@@ -94,6 +199,7 @@ export async function photo(file) {
 export async function camera(video, done, fail) {
   stop();
   const id = serial;
+  session = { video, done, fail };
   activeVideo = video;
   video.hidden = false;
   try {
@@ -116,7 +222,12 @@ export async function camera(video, done, fail) {
       t.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(
         () => {},
       );
-    await video.play();
+    await Promise.race([
+      video.play(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(Error("Camera timed out")), 8000),
+      ),
+    ]);
     let i = 0;
     async function tick() {
       if (id !== serial) return;

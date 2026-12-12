@@ -21,17 +21,19 @@ export function parse(raw) {
   const isUri = /^upi:\/\/pay\?/i.test(raw);
   if (isUri) {
     const allowed = new Set(
-      "pa pn am cu mc tn tr tid mid msid mtid orgid mode purpose category ver mam url refurl qrmedium qrmid qrid sign".split(
+      "pa pn am cu mc tn tr tid mid msid mtid orgid mode purpose category ver mam url refurl qrmedium qrmid qrid sign gstin gstbrkup invoiceno invoicedate invoicename gstinv gstinvdate gstinvname gsttype gstpercentage gstamt pincode".split(
         " ",
       ),
     );
-    for (const part of raw.slice(10).split("&")) {
+    const parts = raw.slice(10).split("&");
+    const signed = parts.some((x) => /^sign=/i.test(x));
+    for (const part of parts) {
       if (!part) continue;
       const i = part.indexOf("="),
         key = part.slice(0, i).toLowerCase();
       requireThat(
-        i > 0 && allowed.has(key) && !Object.hasOwn(q, key),
-        "Unsupported or repeated field. Use a standard UPI payment QR.",
+        i > 0 && /^[a-z][a-z0-9_.-]{0,39}$/.test(key),
+        "Malformed QR field. Ask for a fresh code.",
       );
       let value;
       try {
@@ -44,6 +46,28 @@ export function parse(raw) {
           value.length <= (key === "sign" ? 1024 : 256),
         "Invalid QR text.",
       );
+      // Skip only display / attribution metadata. Never forward unknown instructions.
+      if (!allowed.has(key)) {
+        if (
+          !signed &&
+          /^(utm_[a-z0-9_]+|source|src|channel|merchantname|merchantcity|city|state|country|qrtype|qrv|qrversion|qr_id|qrsource|storeid|terminalid|refid|aid|merchantid|merchantcode|merchantcategorycode|sname|brand|brandname|payee_name|businessname|version|ptype|typeid|deviceid|product|provider|intent_source|feature|orgname|merchantlabel|paytmqr|qrref|storecode|merchant_id|qr_code_id|merchant_name|shopname|posid|merchanttype|bizname|qrformat|qrver)$/.test(
+            key,
+          )
+        )
+          continue;
+        throw Error(
+          "QR field “" +
+            key +
+            "” isn’t supported. Check the original code in your UPI app.",
+        );
+      }
+      if (Object.hasOwn(q, key)) {
+        requireThat(
+          !signed && q[key] === value,
+          "Conflicting QR field “" + key + "”. Ask for a fresh code.",
+        );
+        continue;
+      }
       q[key] = value;
     }
   } else q.pa = raw;

@@ -182,3 +182,72 @@ test("mock native intent failure leaves balance unchanged", async (t) => {
   ]);
   assert.equal(await p.textContent("h1"), "₹0.00");
 });
+test("torch starts camera, toggles off and falls back to native grayscale merchant QR", async (t) => {
+  const server = spawn(process.execPath, ["scripts/review-server.js"], {
+    env: { ...process.env, PORT: 5168 },
+  });
+  t.after(() => server.kill());
+  await once(server.stdout, "data");
+  const browser = await chromium.launch({ executablePath: process.env.CHROME });
+  t.after(() => browser.close());
+  const p = await browser.newPage({ viewport: { width: 360, height: 790 } });
+  p.setDefaultTimeout(6000);
+  await p.goto("http://127.0.0.1:5168/");
+  await setup(p);
+  await p.click("[data-a=Pay]");
+  const code = await qr.toDataURL(
+    "upi://pay?pa=test@upi&pn=Test&source=print&paytmqr=TEST123&qrType=static&cu=INR&cu=INR",
+  );
+  await p.evaluate(async (data) => {
+    const image = new Image();
+    image.src = URL.createObjectURL(
+      new Blob(
+        [Uint8Array.from(atob(data.split(",")[1]), (c) => c.charCodeAt(0))],
+        { type: "image/png" },
+      ),
+    );
+    await image.decode();
+    const el = document.createElement("canvas");
+    el.width = el.height = 340;
+    const ctx = el.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, 0, 0, 340, 340);
+    const pixels = ctx.getImageData(0, 0, 340, 340).data;
+    let raw = "";
+    for (let i = 0; i < pixels.length; i += 4)
+      raw += String.fromCharCode(pixels[i]);
+    ctx.clearRect(0, 0, 340, 340);
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = el.captureStream(10),
+        track = stream.getVideoTracks()[0];
+      let state = false;
+      track.applyConstraints = async (c) => {
+        if (!window.unsupported) state = c.advanced[0].torch;
+      };
+      track.getSettings = () => ({ torch: state });
+      setTimeout(() => ctx.fillRect(0, 0, 340, 340), 80);
+      return stream;
+    };
+    window.FinLocal = {
+      startLit() {
+        window.started = true;
+      },
+      litFrame() {
+        return window.started ? "340,340,90," + btoa(raw) : null;
+      },
+      stopLit() {
+        window.stopped = true;
+      },
+    };
+  }, code);
+  const torch = p.locator("[data-a=torch]");
+  await torch.click();
+  await p.waitForSelector("[aria-pressed=true]");
+  await torch.click();
+  await p.waitForSelector("[aria-pressed=false]");
+  await p.evaluate(() => (window.unsupported = true));
+  await torch.click();
+  await p.waitForSelector(".danger");
+  assert.equal(await p.evaluate(() => window.stopped), true);
+  assert.equal(await p.locator(".lit").count(), 0);
+});

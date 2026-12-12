@@ -23,6 +23,8 @@ public final class MainActivity extends Activity {
     private Button unlock;
     private Vault vault;
     private PermissionRequest camera;
+    private final LitCamera litCamera=new LitCamera();
+    private volatile boolean foreground;
     private ValueCallback<Uri[]> picker;
     private boolean checking;
     private volatile boolean unlocked;
@@ -34,7 +36,7 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         vault = new Vault(this);
         container = new FrameLayout(this);
-        container.setBackgroundColor(Color.rgb(16,17,37));
+        container.setBackgroundColor(Color.rgb(39,31,28));
         unlock = new Button(this);
         unlock.setText("Unlock FinNexus");
         unlock.setOnClickListener(v -> authenticate());
@@ -74,6 +76,7 @@ public final class MainActivity extends Activity {
         try { startActivityForResult(prompt,AUTH); }
         catch (RuntimeException e) {checking=false;unlock.setText("Unlock unavailable · tap to retry");}
     }
+    @Override protected void onPause(){foreground=false;litCamera.stop();super.onPause();}
     @Override protected void onStop() {
         super.onStop();
         if (unlocked) {
@@ -96,6 +99,7 @@ public final class MainActivity extends Activity {
     };
     @Override protected void onResume() {
         super.onResume();
+        foreground=true;
         handler.removeCallbacks(lock);
         if (backgroundAt>=0 && (SystemClock.elapsedRealtime()-backgroundAt>=60000 || getSystemService(KeyguardManager.class).isDeviceLocked())) lock.run();
         backgroundAt=-1;
@@ -106,6 +110,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        litCamera.destroy();
         handler.removeCallbacksAndMessages(null);
         unlocked=false;
         if (web!=null) {container.removeView(web);web.destroy();web=null;}
@@ -134,7 +139,7 @@ public final class MainActivity extends Activity {
             unlock.setText("Update Android System WebView, then retry");
             return;
         }
-        web.setBackgroundColor(Color.rgb(16,17,37));
+        web.setBackgroundColor(Color.rgb(39,31,28));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
@@ -144,6 +149,7 @@ public final class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail) {
+                litCamera.stop();
                 container.removeView(view);
                 if (view==web) {
                     web=null;
@@ -232,6 +238,11 @@ public final class MainActivity extends Activity {
         return null;
     }
     public final class Local {
+        @JavascriptInterface public void startLit(){runOnUiThread(()->{
+            if(unlocked && foreground && cameraAllowed())litCamera.start(getSystemService(android.hardware.camera2.CameraManager.class),getWindowManager().getDefaultDisplay().getRotation()*90);
+        });}
+        @JavascriptInterface public String litFrame(){return foreground && unlocked ? litCamera.take():null;}
+        @JavascriptInterface public void stopLit(){litCamera.stop();}
         @JavascriptInterface public boolean available(String preference) {
             if (!unlocked) return false;
             Intent i = new Intent(Intent.ACTION_VIEW,Uri.parse("upi://pay")).setPackage(target(preference));
