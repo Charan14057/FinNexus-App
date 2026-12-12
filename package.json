@@ -4,9 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "node scripts/review-server.js",
-    "review": "node scripts/review-server.js",
-    "test": "node -e \"require('fs').accessSync('www/index.html'); require('fs').accessSync('www/pay.html'); console.log('FinNexus static sanity check passed')\""
+    "dev": "npm run build && node scripts/review-server.js",
+    "review": "npm run dev",
+    "test": "npm run build && node --test tests/*.mjs",
+    "build": "node scripts/build.mjs",
+    "android": "npm run build && cap sync android"
   },
   "keywords": [],
   "author": "",
@@ -14,6 +16,15 @@
   "dependencies": {
     "@capacitor/android": "^8.3.0",
     "@capacitor/cli": "^8.2.0",
-    "@capacitor/core": "^8.2.0"
+    "@capacitor/core": "^8.2.0",
+    "jsqr": "^1.4.0",
+    "lucide": "^1.91.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@playwright/test": "^1.66.0",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.2",
+    "qrcode": "^1.5.4"
   }
 }

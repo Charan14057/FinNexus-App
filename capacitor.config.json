@@ -1,9 +1,1 @@
-{
-  "appId": "com.finnexus.app",
-  "appName": "FinNexus",
-  "webDir": "www",
-  "bundledWebRuntime": false,
-  "server": {
-    "allowNavigation": ["upi://*"] 
-  }
-}
+{ "appId": "com.finnexus.app", "appName": "FinNexus", "webDir": "www" }
