@@ -28,9 +28,7 @@ jobs:
       - name: Prepare Android SDK and test device
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-33;default;x86_64"
-          echo no | avdmanager create avd --force -n fn -k "system-images;android-33;default;x86_64"
           sudo setfacl -m u:"$(id -un)":rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd fn -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/boot.log" 2>&1 &
       - name: Build with a throwaway test certificate
         run: |
           npm ci
@@ -40,14 +38,24 @@ jobs:
           personal/build.sh
       - name: Check installation and startup
         run: |
-          timeout 480 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 4; done'
-          adb install FinNexus-Personal.apk
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME/fn.avd"
+          printf "path=%s/fn.avd\ntarget=android-33\n" "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/fn.ini"
+          printf '%s\n' AvdId=fn abi.type=x86_64 hw.cpu.arch=x86_64 hw.cpu.ncore=2 hw.ramSize=2048 hw.lcd.width=720 hw.lcd.height=1440 hw.lcd.density=320 image.sysdir.1=system-images/android-33/default/x86_64/ disk.dataPartition.size=2048M tag.id=default target=android-33 > "$ANDROID_AVD_HOME/fn.avd/config.ini"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd fn -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -no-metrics > "$RUNNER_TEMP/boot.log" 2>&1 &
+          pid=$!
+          sleep 5
+          kill -0 "$pid"
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 4; done'
+          adb install --no-incremental FinNexus-Personal.apk
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb shell am start -W -n com.finnexus.personal/.MainActivity
           adb shell dumpsys package com.finnexus.personal | grep 'android.permission.CAMERA: granted=false'
-          adb shell uiautomator dump /sdcard/ui.xml
-          adb shell cat /sdcard/ui.xml | grep -q 'Set a device screen lock'
+          sleep 4
+          adb shell uiautomator dump /data/local/tmp/ui.xml
+          adb shell cat /data/local/tmp/ui.xml | grep -i 'Set a device screen lock' > /dev/null
       - if: failure()
         run: |
           tail -40 "$RUNNER_TEMP/boot.log" || true
