@@ -1,4 +1,4 @@
-# FinNexus Personal 2.1.0
+# FinNexus Personal 2.1.1
 
 Private evaluation build for Android 10 and later. Target SDK 36. The app ID com.finnexus.personal keeps the earlier com.finnexus.app installation and its records separate. The two APKs do not share storage or signing identities. The standalone shell uses the same web bundle as the browser product. The existing Capacitor target remains for compatibility and has different permissions and storage behavior. Its debug workflow does not produce this personal APK.
 

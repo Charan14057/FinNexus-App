@@ -143,6 +143,21 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient(){
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail) {
+                container.removeView(view);
+                if (view==web) {
+                    web=null;
+                    unlocked=false;
+                    camera=null;
+                    picker=null;
+                    handler.removeCallbacks(lock);
+                    unlock.setVisibility(View.VISIBLE);
+                    unlock.setText("WebView stopped. Tap to unlock and retry.");
+                    message("If this repeats, update Android System WebView.");
+                }
+                view.destroy();
+                return true;
+            }
             @Override public void onPageFinished(WebView view,String url) {
                 view.evaluateJavascript("typeof window.fnBack==='function'", result->{
                     if (!"true".equals(result) && view==web) {
