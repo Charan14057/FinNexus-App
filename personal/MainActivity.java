@@ -87,6 +87,11 @@ public final class MainActivity extends Activity {
     }
     private final Runnable lock = () -> {
         if (backgroundAt < 0) return;
+        endSession();
+    };
+    private void endSession(){
+        handler.removeCallbacks(lock);
+        litCamera.stop();
         unlocked=false;
         if (web!=null) {
             if (picker!=null) {picker.onReceiveValue(null);picker=null;}
@@ -95,8 +100,10 @@ public final class MainActivity extends Activity {
             web.destroy();
             web=null;
         }
+        unlock.setText("Unlock FinNexus");
+        unlock.setOnClickListener(v -> authenticate());
         unlock.setVisibility(View.VISIBLE);
-    };
+    }
     @Override protected void onResume() {
         super.onResume();
         foreground=true;
@@ -238,6 +245,20 @@ public final class MainActivity extends Activity {
         return null;
     }
     public final class Local {
+        @JavascriptInterface public void logout(){
+            runOnUiThread(()->{if(unlocked) endSession();});
+        }
+        @JavascriptInterface public void keyboard(){
+            runOnUiThread(()->{
+                if(!foreground || !unlocked || web==null)return;
+                WebView editor=web;
+                editor.requestFocus();
+                editor.postDelayed(()->{
+                    if(unlocked && foreground && web==editor && editor.hasFocus())
+                        getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(editor,0);
+                },120);
+            });
+        }
         @JavascriptInterface public void startLit(){runOnUiThread(()->{
             if(unlocked && foreground && cameraAllowed())litCamera.start(getSystemService(android.hardware.camera2.CameraManager.class),getWindowManager().getDefaultDisplay().getRotation()*90);
         });}
@@ -277,10 +298,14 @@ public final class MainActivity extends Activity {
                         !"INR".equals(u.getQueryParameter("cu")) ||
                         java.math.BigDecimal.valueOf(pending.getLong("amount"),2).compareTo(new java.math.BigDecimal(u.getQueryParameter("am")))!=0)
                         throw new IllegalArgumentException();
-                    String preferred=target(state.optString("preference"));
+                    String preference=state.optString("preference");
+                    String selected=pending.getString("chosen");
+                    if(!"choose".equals(preference) && !preference.equals(selected))throw new IllegalArgumentException();
+                    String preferred=target(selected);
+                    if(preferred==null)throw new IllegalArgumentException();
                     Intent intent=new Intent(Intent.ACTION_VIEW,u).setPackage(preferred);
                     if (intent.resolveActivity(getPackageManager())!=null) {
-                        startActivity(preferred==null ? Intent.createChooser(intent,"Choose a trusted UPI app") : intent);
+                        startActivity(intent);
                         launched=true;
                     }
                 } catch(Exception ignored){}

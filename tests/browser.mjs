@@ -29,6 +29,7 @@ test("mobile QR, consent, pending recovery, paid, cancellation, desktop and offl
   await a("balance");
   await fill("amount", "500");
   await click("dialog form button");
+  await a("Wallet");
   await a("edit0");
   await fill("amount", "10");
   await click("dialog form button");
@@ -54,7 +55,7 @@ test("mobile QR, consent, pending recovery, paid, cancellation, desktop and offl
       mimeType: "image/png",
       buffer: await qr.toBuffer("upi://pay?pa=sample@bank&am=15.50&pn=Sample"),
     });
-    await p.selectOption("select", "Food");
+    await p.click('#details [value="Food"]');
     await click("#details button");
     await p.check("[name=accept]");
   };
@@ -137,7 +138,7 @@ test("camera permission denial, simulated camera frames and desktop fallback", a
   await p.fill("[name=raw]", "sample@bank");
   await p.click("#recipient button");
   await p.fill("[name=amount]", "10");
-  await p.selectOption("select", "Food");
+  await p.click('#details [value="Food"]');
   await p.click("#details button");
   await p.getByText("Copy UPI ID").waitFor();
 });
@@ -169,7 +170,7 @@ test("mock native intent failure leaves balance unchanged", async (t) => {
   await p.fill("[name=raw]", "sample@bank");
   await p.click("#recipient button");
   await p.fill("[name=amount]", "10");
-  await p.selectOption("select", "Food");
+  await p.click('#details [value="Food"]');
   await p.click("#details button");
   await p.check("[name=accept]");
   await p.check("[name=override]");

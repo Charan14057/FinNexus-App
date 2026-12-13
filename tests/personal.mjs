@@ -57,7 +57,7 @@ test("personal bridge simulation: block, restart, denial fallback, cancellation"
   await p.click("dialog .round");
   await check("sample@bank");
   await p.fill("[name=amount]", "35");
-  await p.selectOption("select", "Food");
+  await p.click('#details [value="Food"]');
   await p.click("#details button");
   await p.check("[name=accept]");
   await p.check("[name=override]");
@@ -125,7 +125,7 @@ test("upgrade retains the ledger, saves the preferred app and handles a missing 
   await p.fill("[name=raw]", "shop@bank");
   await p.click("#recipient button");
   await p.fill("[name=amount]", "30");
-  await p.selectOption("select", "Food");
+  await p.click('#details [value="Food"]');
   await p.click("#details button");
   await p.check("[name=accept]");
   await p.click("#consent button");

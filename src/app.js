@@ -165,6 +165,44 @@ function show(id, title, body) {
     `<div class="between"><h2>${title}</h2>${btn("close", "", "x", "round")}</div>${body}<p role="alert" id="error"></p>`;
   icons();
   $("dialog").showModal();
+  $("dialog").scrollTop = 0;
+  if (id === "add" || id.startsWith("edit"))
+    focusField($("#budget input:not([readonly])"));
+}
+function focusField(input) {
+  input.focus({ preventScroll: true });
+  personal?.keyboard?.();
+}
+function categoryChoices() {
+  const marks = {
+    Food: "wallet",
+    Travel: "arrow-up-right",
+    Shopping: "goal",
+    Other: "history",
+  };
+  return `<fieldset class="categories"><legend>Category</legend><div class="catgrid">${s.cats.map((c, i) => `<label><input required type="radio" name="cat" value="${esc(c.name)}"><span>${Object.hasOwn(marks, c.name) ? icon(marks[c.name]) : esc(c.name.slice(0, 1).toUpperCase())}</span><b>${esc(c.name)}</b></label>`).join("")}
+ <label><input type="radio" required name="cat" value="" id="newCategory"><span>${icon("plus")}</span><b>New category</b></label></div>
+ <div id="custom" hidden><label>Category name<input name="customName" disabled required maxlength="60" placeholder="e.g. Books" inputmode="text"></label><label>Monthly limit (₹) · optional<input disabled name="customLimit" inputmode="decimal" placeholder="No limit"></label></div></fieldset>`;
+}
+document.addEventListener("change", (e) => {
+  if (e.target.name !== "cat") return;
+  const create = $("#newCategory").checked;
+  $("#custom").hidden = !create;
+  document
+    .querySelectorAll("#custom input")
+    .forEach((input) => (input.disabled = !create));
+  if (create) focusField($("[name=customName]"));
+});
+function addCategory(n, name, limit, weekly) {
+  requireThat(
+    name && name.length <= 60 && !/[\p{Cc}\p{Cf}]/u.test(name),
+    "Enter a valid category name.",
+  );
+  requireThat(
+    !n.cats.some((c) => c.name.trim().toLowerCase() === name.toLowerCase()),
+    "Category already exists.",
+  );
+  n.cats.push({ name, limit, weekly, created: Date.now() });
 }
 const form = (id, body, text) =>
   `<form id="${id}">${body}${submit(text)}</form>`;
@@ -220,11 +258,12 @@ const word = `<div class="brand">${mark}FinNexus</div>`;
 function ripple() {
   return `<svg class="ribbon" viewBox="-160 -160 320 320" aria-hidden="true"><defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1ce"/><stop offset=".3" stop-color="#ffc679"/><stop offset=".53" stop-color="#e95128"/><stop offset=".78" stop-color="#f5a44b"/><stop offset="1" stop-color="#fff2ce"/></linearGradient></defs>${Array.from({ length: 68 }, (_, i) => `<ellipse rx="${104 + 12 * Math.sin(i * 0.16)}" ry="${48 + i * 0.41}" cx="${Math.sin(i * 0.08) * 35}" cy="${i - 33}" fill="none" stroke="url(#silk)" stroke-width="1.6" transform="rotate(${i * 2.6 - 60})"/>`).join("")}</svg>`;
 }
-function preferenceCards(value) {
+function preferenceCards(value, payment = false) {
   return Object.entries(apps)
+    .filter(([key]) => !payment || key !== "choose")
     .map(([key, title]) => {
       const ready = personal?.available?.(key);
-      return `<label class="appOption ${key}"><span class="appIcon">${key === "choose" ? icon("smartphone") : key === "phonepe" ? "पे" : "G"}</span><span class="grow">${title}<small>${key === "choose" ? "Android app picker" : ready === undefined ? "Preference only in this browser" : ready ? "Ready for UPI handoff" : "Not available on this phone"}</small></span><input type="radio" name="preference" required value="${key}" ${value === key ? "checked" : ""}></label>`;
+      return `<label class="appOption ${key}"><span class="appIcon">${key === "choose" ? icon("smartphone") : key === "phonepe" ? "पे" : "G"}</span><span class="grow">${title}<small>${key === "choose" ? (personal ? "Select here before each payment" : "System app picker") : ready === undefined ? "Preference only in this browser" : ready ? "Ready for UPI handoff" : "Not available on this phone"}</small></span><input type="radio" name="preference" required value="${key}" ${value === key ? "checked" : ""}></label>`;
     })
     .join("");
 }
@@ -318,7 +357,7 @@ ${Array.from({ length: 13 }, (_, i) => `<path fill="none" stroke="#fff1c9" opaci
  <section class="summary"><div class="between"><h2>This month</h2>${btn("Wallet", "Budgets", "chevron-right", "link")}</div>
  <div class="metrics"><button data-a="History"><span>${icon("arrow-up-right")}Spent</span><strong>${amount(total)}</strong></button>
  <button data-a="Savings"><span>${icon("goal")}Set aside</span><strong>${amount(s.reserve)}</strong></button></div>
- ${enabled.length ? (hidden ? "<small>Amounts hidden</small>" : budgets(false)) : btn("edit0", "Set a budget", "plus", "wide")}</section>
+ ${enabled.length ? (hidden ? "<small>Amounts hidden</small>" : budgets(false)) : btn("Wallet", "Set a budget", "plus", "wide")}</section>
  <section class="def"><span class="tile">${icon("shield-check")}</span><div class="grow"><strong>Defender</strong><small>${s.blocked?.length || 0} personal blocks · Offline checks</small></div>${btn("checks", "Log", "chevron-right", "link")}</section>
  <section class="recent"><div class="between"><h2>Activity</h2>${btn("History", "See all", "chevron-right", "link")}</div>${hidden ? "<p>Amounts hidden</p>" : s.entries.length ? activity(s.entries.slice(0, 3)) : row("history", "No activity yet", "Your saved payments will appear here.")}</section></div>`;
 }
@@ -332,7 +371,7 @@ function blockControls() {
 function content() {
   if (page === "Home") return home();
   if (page === "Wallet")
-    return `<section><small>Manual balance including savings</small><h1>${rs(balance(s))}</h1>${btn("balance", "Set balance", "plus")}<hr><div class="between"><h2>Category budgets</h2>${btn("add", "New", "plus", "link")}</div>${budgets(true)}</section>`;
+    return `<section><small>Manual balance including savings</small><h1>${rs(balance(s))}</h1>${btn("balance", "Set balance", "plus")}<hr><div class="between"><h2>Category budgets</h2>${btn("add", "Add category", "plus", "link")}</div>${budgets(true)}</section>`;
   if (page === "Savings")
     return `<section><small>Virtual reserve · no money is moved</small><h1>${rs(s.reserve)}</h1><h2>${esc(s.goal || "Savings goal")}</h2>${s.target ? bar(s.reserve, s.target) + `<p>${rs(s.reserve)} of ${rs(s.target)}</p>` : ""}
  <div class="actions">${btn("goal", "Edit goal", "goal")}${btn("allocate", "Set aside", "plus", "primary")}${btn("release", "Release")}</div><hr><h2>Monthly surplus</h2><p>Set aside unused monthly budgets from last month once, up to your available balance. Uses current limits.</p>${btn("sweep", "Review surplus")}<hr>${activity(s.entries.filter((e) => ["Release", "Reserve", "Surplus"].includes(e.status)))}</section>`;
@@ -341,9 +380,9 @@ function content() {
 
   if (page === "Profile")
     return (
-      `<section><h2>Personal details</h2>${form("profile", identity(s) + `<label class="consent"><input type="checkbox" name="hide" ${s.hide ? "checked" : ""}> Hide home amounts at launch</label><hr><h2>UPI preference</h2>${preferenceCards(s.preference)}`, "Save profile")}</section>` +
+      `<section><div class="between"><h2>Personal details</h2>${btn("logout", "Log out", "lock-keyhole", "link")}</div>${form("profile", identity(s) + `<label class="consent"><input type="checkbox" name="hide" ${s.hide ? "checked" : ""}> Hide home amounts at launch</label><hr><h2>UPI preference</h2>${preferenceCards(s.preference)}`, "Save profile")}</section>` +
       blockControls() +
-      `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.0 · ${personal ? "Android Personal" : "Web"}</small></section>`
+      `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.2 · ${personal ? "Android Personal" : "Web"}</small></section>`
     );
   return `<section class="pay"><div class="finder"><video muted playsinline hidden></video><div class="guide"></div>${btn("torch", "", "flashlight", "round")}<div class="ready">${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Fit one code inside the frame</small></div><div class="sweep"></div></div>
  <div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}<input hidden type="file" accept="image/*" id="file"></div>
@@ -414,7 +453,7 @@ async function recipient(raw) {
       form(
         "details",
         cash("Amount (₹)", "amount", q.am, q.am ? "readonly" : "") +
-          `<label>Category<select required name="cat"><option value="">Choose category</option>${s.cats.map((c) => `<option>${esc(c.name)}</option>`).join("")}</select></label>`,
+          categoryChoices(),
         "Review payment",
       ),
   );
@@ -439,7 +478,7 @@ function review(amount, cat) {
       form(
         "consent",
         `<label><input required type="checkbox" name="accept"> I checked the UPI ID independently</label>
- ${result.over || result.short ? `<div class="warn">${result.over ? "Over category budget by " + rs(result.over) + ". " : ""}${result.short ? "Above available balance." : ""}<label><input required type="checkbox" name="override"> I acknowledge this limit</label></div>` : ""}<p>${native ? (personal && s.preference !== "choose" ? "Continue with " + apps[s.preference] : "Choose your UPI app next.") : handoff ? "Your browser may block external apps." : "Review only. Use Android to pay."}</p>`,
+ ${result.over || result.short ? `<div class="warn">${result.over ? "Over category budget by " + rs(result.over) + ". " : ""}${result.short ? "Above available balance." : ""}<label><input required type="checkbox" name="override"> I acknowledge this limit</label></div>` : ""}${personal && s.preference === "choose" ? "<h2>Open with</h2>" + preferenceCards("", true) : ""}<p>${native ? (personal ? (s.preference === "choose" ? "Only the selected app will open." : "Continue with " + apps[s.preference]) : "Choose your UPI app next.") : handoff ? "Your browser may block external apps." : "Review only. Use Android to pay."}</p>`,
         handoff ? "Open UPI app" : "Copy UPI ID",
       ),
   );
@@ -449,16 +488,20 @@ function pending() {
   show(
     "pending",
     "Check your UPI app",
-    `<h1>${rs(p.amount)}</h1><strong>${esc(p.pa)}</strong><p>FinNexus cannot verify payment status. Check your bank or UPI history first. If unsure, leave pending and avoid paying twice.</p><div class="actions">${btn("paid", "Record paid", "", "primary")}${btn("Failed", "Failed")}${btn("Cancelled", "Cancelled")}${btn("close", "Leave pending")}</div>`,
+    `<h1>${rs(p.amount)}</h1><strong>${esc(p.pa)}</strong><p>FinNexus cannot verify payment status. Check your bank or UPI history first. If unsure, leave pending and avoid paying twice.</p><div class="outcomes">${btn("risk", "UPI app blocked payment", "shield-alert")}${btn("paid", "Record paid", "", "primary")}${btn("Failed", "Failed")}${btn("Cancelled", "Cancelled")}${btn("close", "Leave pending")}</div>`,
   );
 }
 async function launch(f) {
   const { amount, cat, link, pa, id } = draft;
-  if (personal?.available?.(s.preference) === false) {
+  const chosen =
+    personal && s.preference === "choose" ? f.preference : s.preference;
+  if (personal)
+    requireThat(["gpay", "phonepe"].includes(chosen), "Choose your UPI app.");
+  if (personal?.available?.(chosen) === false) {
     return show(
       "missing",
       "UPI app unavailable",
-      `<p>${esc(apps[s.preference])} cannot handle this request on this device. No payment started.</p>${btn("Profile", "Change preferred app", "smartphone", "primary")}`,
+      `<p>${esc(apps[chosen])} cannot handle this request on this device. No payment started.</p>${btn("Profile", "Change preferred app", "smartphone", "primary")}`,
     );
   }
   const test = assess(s, q, amount, cat, rules());
@@ -482,7 +525,7 @@ async function launch(f) {
       amount,
       cat,
       time: Date.now(),
-      ...(personal ? { link } : {}),
+      ...(personal ? { link, chosen } : {}),
     };
     n.events.unshift({
       id,
@@ -507,6 +550,26 @@ async function launch(f) {
   pending();
 }
 async function action(a) {
+  if (a === "logout")
+    return show(
+      "logout",
+      "Log out?",
+      `<p>${personal ? "Unlock with your device screen lock to return." : "This closes the local session. Anyone using this browser can reopen it."} Your profile, budgets and history stay on this device. Unsaved edits will be lost.</p>${btn("signOut", "Log out", "lock-keyhole", "primary wide")}${btn("close", "Stay signed in", "", "wide")}`,
+    );
+  if (a === "signOut") {
+    close();
+    if (personal) {
+      personal.logout();
+      return;
+    }
+    localStorage.setItem("fn-closed", "1");
+    return location.reload();
+  }
+  if (a === "reopen") {
+    localStorage.removeItem("fn-closed");
+    location.reload();
+    return;
+  }
   if (a === "previous") return intro(step - 1);
   if (a === "torch") {
     if ($("video").hidden) await action("camera");
@@ -600,13 +663,19 @@ async function action(a) {
     return;
   }
   if (a === "pending") return pending();
+  if (a === "risk")
+    return show(
+      "risk",
+      "Payment blocked",
+      `<p>Stop here. Check your UPI history and bank account. If you see a debit or are unsure, leave this pending and contact your payment app’s support.</p><p>Only mark it blocked if you confirmed no money left your account.</p>${btn("Blocked", "No debit · record blocked", "", "primary wide")}${btn("close", "Leave pending", "", "wide")}`,
+    );
   if (a === "paid")
     return show(
       "confirm",
       "Confirm self-report",
       `<p>Deduct ${rs(s.pending.amount)} for ${esc(s.pending.pa)} from your manual balance?</p>${btn("Paid", "Confirm paid", "", "primary")}`,
     );
-  if (["Paid", "Cancelled", "Failed"].includes(a)) {
+  if (["Paid", "Cancelled", "Failed", "Blocked"].includes(a)) {
     await save((n) => finish(n, s.pending.id, a));
     return go("Home");
   }
@@ -639,14 +708,23 @@ async function action(a) {
       ),
     );
   if (a === "add" || a.startsWith("edit")) {
-    const c = s.cats[+a.slice(4)];
+    const c = a === "add" ? null : s.cats[Number(a.slice(4))];
     return show(
       a,
-      "Category budget",
+      c ? "Edit budget" : "Add category",
       form(
         "budget",
-        field("Category", "name", c?.name, c ? "readonly" : "") +
-          cash("Limit (₹) · 0 removes limit", "amount", c?.limit / 100 || "") +
+        field(
+          "Category name",
+          "name",
+          c?.name,
+          c
+            ? "readonly"
+            : 'inputmode="text" autocomplete="off" placeholder="e.g. Books"',
+        ) +
+          (c
+            ? cash("Limit (₹) · 0 removes limit", "amount", c.limit / 100 || "")
+            : '<label>Limit (₹) · optional<input name="amount" inputmode="decimal" placeholder="No limit"></label>') +
           `<label><input type="checkbox" name="week" ${c?.weekly ? "checked" : ""}> Weekly, starting Monday</label>`,
         "Save budget",
       ),
@@ -725,7 +803,20 @@ async function submitForm(id, f) {
     return go("Profile");
   }
   if (id === "recipient") return recipient(f.raw);
-  if (id === "details") return review(money(f.amount), f.cat);
+  if (id === "details") {
+    const amount = money(f.amount);
+    if (f.cat === "") {
+      const name = f.customName?.trim();
+      const limit = money(f.customLimit?.trim() || "0", true);
+      await save((n) => addCategory(n, name, limit, false));
+      f.cat = name;
+      $(".categories").outerHTML = categoryChoices();
+      const radios = document.querySelectorAll("#details [name=cat]");
+      radios[radios.length - 2].checked = true;
+      icons();
+    }
+    return review(amount, f.cat);
+  }
   if (id === "consent") return launch(f);
   await save((n) => {
     const name = f.name?.trim();
@@ -751,18 +842,17 @@ async function submitForm(id, f) {
       });
       return;
     }
-    const amount = money(f.amount, ["balance", "budget"].includes(id));
+    const amount = money(
+      id === "budget" && modal === "add" && !f.amount ? "0" : f.amount,
+      ["balance", "budget"].includes(id),
+    );
     if (id === "budget") {
-      const c = n.cats.find((c) => c.name.toLowerCase() === name.toLowerCase());
-      requireThat(modal !== "add" || !c, "Category already exists.");
-      if (c) Object.assign(c, { limit: amount, weekly: !!f.week });
-      else
-        n.cats.push({
-          name,
-          limit: amount,
-          weekly: !!f.week,
-          created: Date.now(),
-        });
+      if (modal === "add") addCategory(n, name, amount, !!f.week);
+      else {
+        const c = n.cats[Number(modal.slice(4))];
+        requireThat(c && c.name === name, "Reopen your budget to edit it.");
+        Object.assign(c, { limit: amount, weekly: !!f.week });
+      }
     } else if (id === "balance") {
       requireThat(
         !n.pending && amount >= n.reserve,
@@ -840,25 +930,35 @@ document.onvisibilitychange = () => {
     }
   }
 };
-if (channel)
-  channel.onmessage = () => {
-    if (!busy)
-      run(async () => {
-        s = await transact();
-        if (step !== 5) return start();
-        go(page);
-        toast("Updated from another window");
-      });
-  };
-transact()
-  .then((data) => {
-    s = data;
-    start();
-  })
-  .catch((e) => {
-    $("#app").innerHTML =
-      `<main><section><h2>Records unavailable</h2><p>${esc(e.message)}</p><p>Close and reopen FinNexus. Clearing storage erases your ledger.</p></section></main>`;
+if (!personal)
+  window.addEventListener("storage", (e) => {
+    if (e.key === "fn-closed" && e.newValue) location.reload();
   });
+if (!personal && localStorage.getItem("fn-closed")) {
+  $("#app").innerHTML =
+    `<main class="narrow"><section>${word}<h2>Logged out</h2><p>Your records are saved in this browser.</p>${btn("reopen", "Reopen local profile", "lock-keyhole", "primary wide")}</section></main>`;
+  icons();
+} else {
+  if (channel)
+    channel.onmessage = () => {
+      if (!busy)
+        run(async () => {
+          s = await transact();
+          if (step !== 5) return start();
+          go(page);
+          toast("Updated from another window");
+        });
+    };
+  transact()
+    .then((data) => {
+      s = data;
+      start();
+    })
+    .catch((e) => {
+      $("#app").innerHTML =
+        `<main><section><h2>Records unavailable</h2><p>${esc(e.message)}</p><p>Close and reopen FinNexus. Clearing storage erases your ledger.</p></section></main>`;
+    });
+}
 if (!native && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js");
 

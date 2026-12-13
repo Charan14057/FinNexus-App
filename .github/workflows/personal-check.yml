@@ -59,16 +59,21 @@ jobs:
           adb shell uiautomator dump /data/local/tmp/ui.xml
           adb shell cat /data/local/tmp/ui.xml | grep -i 'Set a device screen lock' > /dev/null
           adb shell am force-stop com.finnexus.personal
+          adb shell settings put secure show_ime_with_hard_keyboard 1
           adb shell locksettings set-pin 587346 > /dev/null
           adb shell am start -W -n com.finnexus.personal/.MainActivity
           sleep 5
           adb shell input text 587346
           adb shell input keyevent 66
           adb logcat -s FinTest:I chromium:E > "$RUNNER_TEMP/probe.log" &
-          sleep 28
+          sleep 38
           cat "$RUNNER_TEMP/probe.log"
           grep -q "dashboard true" "$RUNNER_TEMP/probe.log"
           grep -q "encrypted block true" "$RUNNER_TEMP/probe.log"
+          grep -q "keyboard true" "$RUNNER_TEMP/probe.log"
+          grep -q "editable true" "$RUNNER_TEMP/probe.log"
+          adb shell uiautomator dump /data/local/tmp/locked.xml
+          adb shell cat /data/local/tmp/locked.xml | grep 'Unlock FinNexus' > /dev/null
       - if: failure()
         run: |
           timeout 10 adb shell dumpsys window | grep mCurrentFocus || true

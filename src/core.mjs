@@ -192,9 +192,14 @@ export function assess(s, q, amount, category, list) {
 export function finish(s, id, status) {
   requireThat(
     s.pending?.id === id &&
-      ["Paid", "Failed", "Cancelled", "Unknown", "Unavailable"].includes(
-        status,
-      ),
+      [
+        "Paid",
+        "Failed",
+        "Cancelled",
+        "Unknown",
+        "Unavailable",
+        "Blocked",
+      ].includes(status),
     "Payment already closed.",
   );
   const { link, ...record } = s.pending;

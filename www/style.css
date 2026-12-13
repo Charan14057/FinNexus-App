@@ -1186,3 +1186,115 @@ nav .active {
     animation: none;
   }
 }
+.categories {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 12px 0 18px;
+}
+.categories legend {
+  font-weight: 800;
+  font-size: 14px;
+  padding: 0 0 10px;
+}
+.catgrid,
+.outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.catgrid label {
+  margin: 0;
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 11px 8px;
+  cursor: pointer;
+  min-height: 56px;
+  font-size: 13px;
+  transition: background 0.18s;
+}
+.catgrid label span {
+  display: grid;
+  place-items: center;
+  background: var(--ice);
+  color: var(--blue);
+  border-radius: 10px;
+  width: 31px;
+  height: 31px;
+  flex: none;
+}
+.catgrid b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catgrid input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.catgrid label:has(:checked) {
+  background: #fff0de;
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.catgrid label:has(:checked) span {
+  background: var(--blue);
+  color: white;
+}
+.catgrid label:has(:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.catgrid label:last-child {
+  border-style: dashed;
+  color: var(--blue);
+}
+.outcomes button:first-child,
+.outcomes button:last-child {
+  grid-column: 1/-1;
+}
+.outcomes button {
+  font-size: 14px;
+  padding: 12px;
+}
+.outcomes button:nth-child(2) {
+  grid-column: 1/-1;
+}
+#budget input[readonly] {
+  background: transparent;
+  color: var(--sub);
+  padding: 7px 0;
+  border: 0;
+}
+dialog input {
+  scroll-margin-block: 18px;
+}
+#budget input:focus,
+#custom input:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+#custom {
+  padding: 0 12px;
+  border-left: 2px solid var(--lime);
+}
+#details .warn {
+  margin-top: 8px;
+}
+@media (max-height: 500px) {
+  dialog[open] {
+    max-height: 96dvh;
+    padding: 14px;
+    animation: none;
+  }
+  dialog h2 {
+    font-size: 18px;
+  }
+}
