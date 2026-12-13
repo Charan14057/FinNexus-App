@@ -1611,3 +1611,295 @@ dialog {
 #details .providers .appOption:has(:checked) {
   border-color: var(--blue);
 }
+
+/* Local clock scenes. Keep payment state and camera mounts intact. */
+.appearance {
+  border: 0;
+  min-width: 0;
+  margin: 16px 0 22px;
+  padding: 0;
+}
+.appearance legend {
+  font-weight: 800;
+  padding: 0;
+}
+.appearance > div {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 9px;
+}
+.appearance label {
+  position: relative;
+  text-align: center;
+  padding: 5px 3px;
+  border: 2px solid transparent;
+  border-radius: 13px;
+  font-size: 12px;
+  margin: 0;
+  cursor: pointer;
+}
+.appearance input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.appearance label:has(:checked) {
+  border-color: var(--blue);
+  background: var(--ice);
+}
+.appearance label:has(:focus-visible) {
+  outline: 2px solid var(--lime);
+}
+.appearance span {
+  display: block;
+  border-radius: 8px;
+  height: 38px;
+  margin-bottom: 4px;
+  background: linear-gradient(115deg, #ffd480 50%, #0b2947 51%);
+}
+.appearance [value="dawn"] + span {
+  background: linear-gradient(#cb7193, #ffbe87 70%, #9b6367 71%);
+}
+.appearance [value="day"] + span {
+  background: linear-gradient(#50bad5, #b1edeb 70%, #16858e 71%);
+}
+.appearance [value="dusk"] + span {
+  background: linear-gradient(#7855a7, #ff965e 70%, #5c3e74 71%);
+}
+.appearance [value="night"] + span {
+  background:
+    radial-gradient(circle at 65% 35%, white 10%, transparent 11%),
+    linear-gradient(#091930, #304e83 70%, #061127 71%);
+}
+:root[data-scene="day"] {
+  --bg: #f2f7f7;
+  --sky: #167a95;
+  --horizon: #98dedc;
+  --disc: #fff6cd;
+  --ocean: #38a6aa;
+  --spark: #fff3ac;
+}
+:root[data-scene="dawn"] {
+  --bg: #fff5ec;
+  --ink: #422638;
+  --blue: #903853;
+  --ice: #ffe4d6;
+  --sub: #755366;
+  --line: #edd7cd;
+  --sky: #9e536b;
+  --horizon: #ffba7c;
+  --disc: #fff3b0;
+  --ocean: #df8769;
+  --spark: #ffe598;
+}
+:root[data-scene="dusk"] {
+  --bg: #251f34;
+  --card: #342c48;
+  --ink: #fff2f0;
+  --sub: #d1c3da;
+  --blue: #ffbe92;
+  --ice: #493556;
+  --line: #574663;
+  --deep: #221b32;
+  --lime: #ffaf78;
+  --sky: #73529a;
+  --horizon: #ff8854;
+  --disc: #ffcc70;
+  --ocean: #b86480;
+  --spark: #ffba77;
+}
+:root[data-scene="night"] {
+  --bg: #071524;
+  --card: #102539;
+  --ink: #ecf6ff;
+  --sub: #adc4d9;
+  --blue: #87dce9;
+  --ice: #18384c;
+  --line: #27455b;
+  --deep: #091d30;
+  --lime: #9fdaff;
+  --sky: #132952;
+  --horizon: #46548c;
+  --ocean: #33659c;
+  --spark: #bcecff;
+}
+#sky stop:nth-child(2) {
+  stop-color: var(--sky);
+}
+#sky stop:last-child {
+  stop-color: var(--horizon);
+}
+#sea stop:first-child {
+  stop-color: var(--ocean);
+}
+.vista path[stroke="#ffe6a2"] {
+  stroke: var(--spark);
+}
+.vista .sun circle {
+  fill: var(--disc);
+}
+.vista .moon,
+.vista .stars {
+  display: none;
+}
+[data-scene="day"] .sun {
+  transform: translateY(-21px) scale(0.95);
+  transform-origin: 344px 98px;
+}
+[data-scene="day"] #halo stop {
+  stop-color: #ffffdc;
+}
+[data-scene="dawn"] .sun,
+[data-scene="dusk"] .sun {
+  transform: translateY(13px);
+}
+:is([data-scene="dawn"], [data-scene="dusk"]) .vista path[fill="#3c7d7f"] {
+  fill: #985579;
+}
+:is([data-scene="dawn"], [data-scene="dusk"]) .vista path[fill="#185360"] {
+  fill: #693c61;
+}
+:is([data-scene="dawn"], [data-scene="dusk"]) .vista path[fill="#103d4b"] {
+  fill: #442a50;
+}
+:is([data-scene="dawn"], [data-scene="dusk"]) #sky stop:first-child,
+:is([data-scene="dawn"], [data-scene="dusk"]) #veil stop:first-child {
+  stop-color: #361e39;
+}
+[data-scene="night"] .vista .moon,
+[data-scene="night"] .vista .stars {
+  display: block;
+}
+[data-scene="night"] .vista .sun,
+[data-scene="night"] .birds {
+  display: none;
+}
+[data-scene="night"] #halo stop {
+  stop-color: #849eff;
+}
+[data-scene="night"] #sky stop:first-child,
+[data-scene="night"] #veil stop:first-child {
+  stop-color: #061124;
+}
+[data-scene="night"] .vista path[fill="#3c7d7f"] {
+  fill: #2f487a;
+}
+[data-scene="night"] .vista path[fill="#185360"] {
+  fill: #1d3659;
+}
+[data-scene="night"] .vista path[fill="#103d4b"] {
+  fill: #101f3b;
+}
+[data-scene="night"] #sea stop:last-child {
+  stop-color: #102745;
+}
+:is([data-scene="dusk"], [data-scene="night"]) {
+  color-scheme: dark;
+}
+:is([data-scene="dusk"], [data-scene="night"])
+  :is(
+    nav,
+    article,
+    .onboard,
+    dialog,
+    section,
+    .grid > .summary,
+    .shortcuts button,
+    .title .round
+  ) {
+  background: var(--card);
+  color: var(--ink);
+}
+:is([data-scene="dusk"], [data-scene="night"]) :is(.metrics button, .pay) {
+  background: none;
+}
+:is([data-scene="dusk"], [data-scene="night"])
+  :is(
+    .week,
+    .def,
+    .avatar,
+    .tile,
+    .seal,
+    .intro,
+    .appIcon,
+    .finder .round,
+    #notice
+  ) {
+  background: var(--ice);
+  color: var(--ink);
+}
+:is([data-scene="dusk"], [data-scene="night"])
+  :is(
+    .payNow,
+    .primary,
+    #details .catgrid label:has(:checked),
+    .finder .round[aria-pressed="true"]
+  ) {
+  background: var(--blue);
+  color: var(--deep);
+}
+:is([data-scene="dusk"], [data-scene="night"])
+  :is(
+    #details .catgrid label:has(:checked) span,
+    .primary svg,
+    .finder .round[aria-pressed="true"] svg
+  ) {
+  color: var(--deep);
+}
+:is([data-scene="dusk"], [data-scene="night"]) .shortcuts svg {
+  color: var(--blue);
+}
+:is([data-scene="dusk"], [data-scene="night"])
+  input:not([type="radio"], [type="checkbox"], [type="file"]) {
+  background: var(--deep);
+  color: var(--ink);
+}
+:is([data-scene="dusk"], [data-scene="night"]) :is(.warn, .payee) {
+  background: #443224;
+  color: #fff0cf;
+}
+:is([data-scene="dusk"], [data-scene="night"]) .payee small {
+  color: #ffda9b;
+}
+:is([data-scene="dusk"], [data-scene="night"]) #details .primary {
+  box-shadow: 0 5px 0 5px var(--card);
+}
+:is([data-scene="dusk"], [data-scene="night"]) .bars svg {
+  fill: var(--blue);
+}
+:is([data-scene="dusk"], [data-scene="night"]) .bars span:last-child svg {
+  fill: var(--lime);
+}
+:is([data-scene="dusk"], [data-scene="night"]) .avatar {
+  color: var(--lime);
+}
+:is([data-scene="dusk"], [data-scene="night"]) progress::-webkit-progress-bar {
+  background: var(--line);
+}
+:is([data-scene="dusk"], [data-scene="night"]) .hero {
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root,
+  article,
+  section,
+  nav,
+  dialog,
+  .week,
+  .shortcuts button,
+  .avatar,
+  .payNow,
+  .primary {
+    transition:
+      color 0.3s,
+      background-color 0.4s,
+      transform 0.2s;
+  }
+  .vista stop {
+    transition: stop-color 0.6s;
+  }
+}

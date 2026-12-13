@@ -1,1 +1,5 @@
-{"name":"FinNexus","short_name":"FinNexus","start_url":"./","display":"standalone","background_color":"#f2f5f4","theme_color":"#f2f5f4","icons":[{"src":"logo.svg","sizes":"any","type":"image/svg+xml"}]}
+{
+ "id":"./","name":"FinNexus","short_name":"FinNexus","start_url":"./","scope":"./",
+ "display":"standalone","background_color":"#0b303a","theme_color":"#0b303a",
+ "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"logo.svg","sizes":"any","type":"image/svg+xml"}]
+}

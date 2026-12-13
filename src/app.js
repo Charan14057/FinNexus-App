@@ -1,4 +1,10 @@
 import {
+  installAppearance,
+  appearanceControls,
+  greeting,
+} from "./appearance.mjs";
+const setAppearance = installAppearance();
+import {
   createIcons,
   House,
   ScanLine,
@@ -321,6 +327,7 @@ function intro(n) {
   window.scrollTo(0, 0);
 }
 function start() {
+  setAppearance(s.appearance);
   if (s.termsVersion !== 3) {
     const old = oldProfile();
     profile = {
@@ -344,8 +351,9 @@ function waterscape() {
  <linearGradient id="veil"><stop stop-color="#072a36"/><stop offset=".76" stop-color="#082e38" stop-opacity="0"/></linearGradient>
  </defs>
  <rect width="420" height="200" fill="url(#sky)"/><circle cx="344" cy="98" r="111" fill="url(#halo)"/>
- ${Array.from({ length: 32 }, (_, i) => `<circle cx="${180 + ((i * 67) % 235)}" cy="${7 + ((i * 37) % 75)}" r="${i % 3 === 0 ? 1 : 0.55}" fill="#ffe4ad" opacity=".7"/>`).join("")}
- <circle cx="344" cy="98" r="41" fill="#ffd693"/>
+ <g class="stars">${Array.from({ length: 32 }, (_, i) => `<circle cx="${180 + ((i * 67) % 235)}" cy="${7 + ((i * 37) % 75)}" r="${i % 3 === 0 ? 1 : 0.55}" fill="#ffe4ad" opacity=".7"/>`).join("")}
+ </g><g class="sun"><circle cx="344" cy="98" r="41" fill="#ffd693"/></g>
+ <g class="moon"><path d="M355 39a31 31 0 1 0 18 45A34 34 0 0 1 355 39" fill="#e2f4ff"/><path d="m310 59 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM387 33l1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="#fff4b7"/></g>
  <path d="M110 124 225 78 255 91 272 89 332 121 377 97 388 98 420 73V145H110" fill="#3c7d7f"/>
  <path d="M0 88 155 96 205 116 243 105 309 126 344 132 420 97V143H0" fill="#185360"/>
  <path d="M0 113Q90 79 198 124T420 110V139H0" fill="#103d4b"/>
@@ -354,7 +362,7 @@ function waterscape() {
  ${Array.from({ length: 18 }, (_, i) => `<path stroke="#ffe6a2" opacity="${0.9 - i * 0.04}" stroke-width="1.6" d="M${311 + i + Math.sin(i * 5) * 10} ${135 + i * 3.6}h${57 - 2 * i}"/>`).join("")}
  <rect width="420" height="200" fill="url(#veil)"/>
  <g class="sail"><path fill="#ffbb67" d="M291 98v55h-29q22-23 29-55"/><path fill="#fff1cc" d="M294 110v43h18z"/><path fill="#082836" d="M257 156h60l-8 7h-42z"/></g>
- <path fill="none" stroke="#142e34" stroke-width="1.8" d="M298 67q5-2 10 3 1-6 8-8m-32-4q5-1 7 2 1-5 6-6"/>
+ <path class="birds" fill="none" stroke="#142e34" stroke-width="1.8" d="M298 67q5-2 10 3 1-6 8-8m-32-4q5-1 7 2 1-5 6-6"/>
  </svg></div>`;
 }
 function weekly() {
@@ -380,7 +388,7 @@ function home() {
   const amount = (n) => (hidden ? "••••" : rs(n));
   const enabled = s.cats.filter((c) => c.limit);
   const hour = new Date().getHours();
-  return `<div class="hello"><small>Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"},</small><h2>${esc(s.name.split(" ")[0])}</h2></div>
+  return `<div class="hello"><small>${greeting(hour)},</small><h2>${esc(s.name.split(" ")[0])}</h2></div>
  <div class="grid">
  <div class="lead"><section class="hero">${waterscape()}<div class="eyebrow">Available to spend ${btn("hide", "", "eye" + (hidden ? "-off" : ""), "link")}</div>
  <h1>${amount(balance(s) - s.reserve)}</h1>
@@ -414,9 +422,9 @@ function content() {
 
   if (page === "Profile")
     return (
-      `<section><div class="between"><h2>Personal details</h2>${btn("logout", "Log out", "lock-keyhole", "link")}</div>${form("profile", identity(s) + `<label class="consent"><input type="checkbox" name="hide" ${s.hide ? "checked" : ""}> Hide home amounts at launch</label><hr><h2>UPI preference</h2>${preferenceCards(s.preference)}`, "Save profile")}</section>` +
+      `<section><div class="between"><h2>Personal details</h2>${btn("logout", "Log out", "lock-keyhole", "link")}</div>${form("profile", appearanceControls(s.appearance || "auto") + identity(s) + `<label class="consent"><input type="checkbox" name="hide" ${s.hide ? "checked" : ""}> Hide home amounts at launch</label><hr><h2>UPI preference</h2>${preferenceCards(s.preference)}`, "Save profile")}</section>` +
       blockControls() +
-      `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.3 · ${personal ? "Android Personal" : "Web"}</small></section>`
+      `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.4 · ${personal ? "Android Personal" : "Web"}</small></section>`
     );
   return `<section class="pay"><div class="finder"><video muted playsinline hidden></video><div class="guide"></div>${btn("torch", "", "flashlight", "round")}<div class="ready">${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Fit one code inside the frame</small></div><div class="sweep"></div></div>
  <div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}<input hidden type="file" accept="image/*" id="file"></div>
@@ -426,6 +434,7 @@ function content() {
 }
 let skipAuto = false;
 function render() {
+  setAppearance(s.appearance);
   stop();
   $("#app").innerHTML =
     `<header>${word}<nav>${menu.map(([t, i]) => btn(t, t, i, page === t ? "active" : "")).join("")}</nav><button class="avatar" data-a="Profile" aria-label="Profile">${esc(s.name[0]?.toUpperCase() || "F")}</button></header>
@@ -921,6 +930,7 @@ async function submitForm(id, f) {
       n.name = name;
       n.phone = indianPhone(f.phone);
       n.preference = f.preference;
+      n.appearance = f.appearance || "auto";
       n.hide = !!f.hide;
       return;
     }
@@ -994,6 +1004,9 @@ async function run(fn) {
 document.addEventListener("torchfailed", () =>
   toast("Flash unavailable. Camera restarted without light."),
 );
+document.addEventListener("change", (e) => {
+  if (e.target.name === "appearance") setAppearance(e.target.value);
+});
 document.onclick = (e) => {
   const b = e.target.closest("[data-a]");
   if (b) run(() => action(b.dataset.a));

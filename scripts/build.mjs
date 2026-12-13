@@ -2,7 +2,10 @@ import { build } from "esbuild";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 fs.cpSync("public", "www", { recursive: true });
-fs.copyFileSync("node_modules/zxing-wasm/dist/reader/zxing_reader.wasm","www/reader.wasm");
+fs.copyFileSync(
+  "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm",
+  "www/reader.wasm",
+);
 fs.copyFileSync(
   "node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2",
   "www/font.woff2",
@@ -21,6 +24,9 @@ const paths = [
   "app.js",
   "style.css",
   "logo.svg",
+  "icon-192.png",
+  "icon-512.png",
+  "NOTICE.txt",
   "font.woff2",
 ];
 const hash = createHash("sha256");

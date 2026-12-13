@@ -17,7 +17,7 @@ self.onfetch = (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || e.request.method !== "GET") return;
   const path =
-    url.href === self.registration.scope
+    url.pathname === new URL(self.registration.scope).pathname
       ? "index.html"
       : url.href.slice(self.registration.scope.length);
   if (paths.includes(path))

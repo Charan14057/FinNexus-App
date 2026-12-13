@@ -6,3 +6,5 @@ node_modules/
 *.idsig
 *.p12
 *.jks
+
+.vercel/

@@ -55,6 +55,8 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
+    for (const { key, value } of require("../vercel.json").headers[0].headers)
+      res.setHeader(key, value);
     res.writeHead(200, {
       "Content-Type": types[ext] || "application/octet-stream",
     });

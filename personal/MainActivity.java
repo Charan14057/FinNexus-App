@@ -190,6 +190,7 @@ public final class MainActivity extends Activity {
                         case "app.js":type="application/javascript";break;
                         case "font.woff2":type="font/woff2";break;
                         case "logo.svg":type="image/svg+xml";break;
+                        case "icon-192.png":case "icon-512.png":type="image/png";break;
                         case "style.css":type="text/css";break;
                         case "manifest.webmanifest":type="application/manifest+json";break;
                         default:return denied();
