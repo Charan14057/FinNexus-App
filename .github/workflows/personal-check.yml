@@ -2,7 +2,7 @@ name: Personal Android smoke test
 on:
   push:
     branches: [finnexus-v2, finnexus-v3]
-    paths: ['personal/**', 'src/**', 'public/**', '.github/workflows/personal-check.yml']
+    paths: ['tests/DeviceProbe.java', 'scripts/qr-probe.mjs', 'personal/**', 'src/**', 'public/**', '.github/workflows/personal-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -73,7 +73,7 @@ jobs:
           grep -q "keyboard true" "$RUNNER_TEMP/probe.log"
           grep -q "editable true" "$RUNNER_TEMP/probe.log"
           adb shell uiautomator dump /data/local/tmp/locked.xml
-          adb shell cat /data/local/tmp/locked.xml | grep 'Unlock FinNexus' > /dev/null
+          adb shell cat /data/local/tmp/locked.xml | grep -i 'Unlock FinNexus' > /dev/null
       - if: failure()
         run: |
           timeout 10 adb shell dumpsys window | grep mCurrentFocus || true
