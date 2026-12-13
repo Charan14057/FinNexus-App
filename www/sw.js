@@ -1,4 +1,4 @@
-const key="fn-83553340ec517e64",paths=["reader.wasm","manifest.webmanifest","index.html","app.js","style.css","logo.svg","font.woff2"];
+const key="fn-82fc0faf176c630e",paths=["reader.wasm","manifest.webmanifest","index.html","app.js","style.css","logo.svg","font.woff2"];
 self.oninstall = (e) =>
   e.waitUntil(caches.open(key).then((c) => c.addAll(paths)));
 self.onactivate = (e) =>

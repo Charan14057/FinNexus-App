@@ -58,10 +58,8 @@ test("personal bridge simulation: block, restart, denial fallback, cancellation"
   await check("sample@bank");
   await p.fill("[name=amount]", "35");
   await p.click('#details [value="Food"]');
-  await p.click("#details button");
-  await p.check("[name=accept]");
   await p.check("[name=override]");
-  await p.click("#consent button");
+  await p.click("#details [data-a=handoff]");
   await p.waitForSelector("[data-a=Cancelled]");
   assert.match(
     await p.evaluate(() => window.handoff),
@@ -126,9 +124,7 @@ test("upgrade retains the ledger, saves the preferred app and handles a missing 
   await p.click("#recipient button");
   await p.fill("[name=amount]", "30");
   await p.click('#details [value="Food"]');
-  await p.click("#details button");
-  await p.check("[name=accept]");
-  await p.click("#consent button");
+  await p.click("#details [data-a=handoff]");
   await p.getByText("UPI app unavailable").waitFor();
   assert.equal(
     await p.evaluate(

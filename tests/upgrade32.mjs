@@ -95,12 +95,10 @@ test("in-app payment choices, blocked result, new category persistence, Android 
   await p.fill("[name=customName]", "Study supplies");
   await p.fill("[name=customLimit]", "300");
   await snap("category");
-  await p.click("#details button");
-  await p.check("[name=accept]");
-  await p.check("[name=override]");
   await p.check("[value=gpay]");
+  await p.check("[name=override]");
   await snap("review");
-  await p.click("#consent button");
+  await p.click("#details [data-a=handoff]");
   await a("risk");
   await snap("blocked");
   await a("Blocked");

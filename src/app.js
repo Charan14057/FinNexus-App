@@ -102,7 +102,6 @@ let s,
   hidden = false,
   filter = "All",
   q,
-  draft,
   modal = "",
   busy = false,
   timer;
@@ -173,14 +172,14 @@ function focusField(input) {
   input.focus({ preventScroll: true });
   personal?.keyboard?.();
 }
-function categoryChoices() {
+function categoryChoices(selected) {
   const marks = {
     Food: "wallet",
     Travel: "arrow-up-right",
     Shopping: "goal",
     Other: "history",
   };
-  return `<fieldset class="categories"><legend>Category</legend><div class="catgrid">${s.cats.map((c, i) => `<label><input required type="radio" name="cat" value="${esc(c.name)}"><span>${Object.hasOwn(marks, c.name) ? icon(marks[c.name]) : esc(c.name.slice(0, 1).toUpperCase())}</span><b>${esc(c.name)}</b></label>`).join("")}
+  return `<fieldset class="categories"><legend>Category</legend><div class="catgrid">${s.cats.map((c, i) => `<label><input required type="radio" name="cat" value="${esc(c.name)}" ${selected === c.name ? "checked" : ""}><span>${Object.hasOwn(marks, c.name) ? icon(marks[c.name]) : esc(c.name.slice(0, 1).toUpperCase())}</span><b>${esc(c.name)}</b></label>`).join("")}
  <label><input type="radio" required name="cat" value="" id="newCategory"><span>${icon("plus")}</span><b>New category</b></label></div>
  <div id="custom" hidden><label>Category name<input name="customName" disabled required maxlength="60" placeholder="e.g. Books" inputmode="text"></label><label>Monthly limit (₹) · optional<input disabled name="customLimit" inputmode="decimal" placeholder="No limit"></label></div></fieldset>`;
 }
@@ -191,6 +190,7 @@ document.addEventListener("change", (e) => {
   document
     .querySelectorAll("#custom input")
     .forEach((input) => (input.disabled = !create));
+  updateSheet();
   if (create) focusField($("[name=customName]"));
 });
 function addCategory(n, name, limit, weekly) {
@@ -231,6 +231,7 @@ function activity(entries) {
 function budgets(edit = false) {
   return s.cats
     .map((c, i) => {
+      if (!edit && !c.limit) return "";
       const n = spent(s, c);
       return `<div class="budget"><div class="between"><strong>${esc(c.name)}</strong>${edit ? btn("edit" + i, "Edit", "", "link") : ""}</div><small>${rs(n)} ${c.limit ? "of " + rs(c.limit) : "· No limit"} · ${c.weekly ? "Weekly" : "Monthly"}</small>${c.limit ? bar(n, c.limit) : ""}</div>`;
     })
@@ -256,7 +257,7 @@ let step = 0,
 const mark = `<svg class="symbol" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#f45b2a" d="M5 88V52A45 45 0 0 1 50 7V30A22 22 0 0 0 28 52V88Z"/><path fill="#ffab44" d="M36 88V52A14 14 0 0 1 50 38H64V61H59V88Z"/><path fill="#c8441a" d="M58 7H95V30H58Z"/></svg>`;
 const word = `<div class="brand">${mark}FinNexus</div>`;
 function ripple() {
-  return `<svg class="ribbon" viewBox="-160 -160 320 320" aria-hidden="true"><defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1ce"/><stop offset=".3" stop-color="#ffc679"/><stop offset=".53" stop-color="#e95128"/><stop offset=".78" stop-color="#f5a44b"/><stop offset="1" stop-color="#fff2ce"/></linearGradient></defs>${Array.from({ length: 68 }, (_, i) => `<ellipse rx="${104 + 12 * Math.sin(i * 0.16)}" ry="${48 + i * 0.41}" cx="${Math.sin(i * 0.08) * 35}" cy="${i - 33}" fill="none" stroke="url(#silk)" stroke-width="1.6" transform="rotate(${i * 2.6 - 60})"/>`).join("")}</svg>`;
+  return `<svg class="ribbon" viewBox="-160 -160 320 320" aria-hidden="true"><defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1ce"/><stop offset=".3" stop-color="#ffc679"/><stop offset=".53" stop-color="#23aaa5"/><stop offset=".78" stop-color="#f5a44b"/><stop offset="1" stop-color="#fff2ce"/></linearGradient></defs>${Array.from({ length: 68 }, (_, i) => `<ellipse rx="${104 + 12 * Math.sin(i * 0.16)}" ry="${48 + i * 0.41}" cx="${Math.sin(i * 0.08) * 35}" cy="${i - 33}" fill="none" stroke="url(#silk)" stroke-width="1.6" transform="rotate(${i * 2.6 - 60})"/>`).join("")}</svg>`;
 }
 function preferenceCards(value, payment = false) {
   return Object.entries(apps)
@@ -334,6 +335,44 @@ function start() {
   render();
   if (s.pending) pending();
 }
+function waterscape() {
+  return `<div class="vista" aria-hidden="true"><svg viewBox="0 0 420 200" preserveAspectRatio="xMaxYMax slice">
+ <defs>
+ <linearGradient id="sky" x2="0.9" y2=".62"><stop stop-color="#092935"/><stop offset=".56" stop-color="#104454"/><stop offset="1" stop-color="#539e9c"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffb959" stop-opacity=".62"/><stop offset="1" stop-color="#ffbe72" stop-opacity="0"/></radialGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#379a9c"/><stop offset="1" stop-color="#0a3945"/></linearGradient>
+ <linearGradient id="veil"><stop stop-color="#072a36"/><stop offset=".76" stop-color="#082e38" stop-opacity="0"/></linearGradient>
+ </defs>
+ <rect width="420" height="200" fill="url(#sky)"/><circle cx="344" cy="98" r="111" fill="url(#halo)"/>
+ ${Array.from({ length: 32 }, (_, i) => `<circle cx="${180 + ((i * 67) % 235)}" cy="${7 + ((i * 37) % 75)}" r="${i % 3 === 0 ? 1 : 0.55}" fill="#ffe4ad" opacity=".7"/>`).join("")}
+ <circle cx="344" cy="98" r="41" fill="#ffd693"/>
+ <path d="M110 124 225 78 255 91 272 89 332 121 377 97 388 98 420 73V145H110" fill="#3c7d7f"/>
+ <path d="M0 88 155 96 205 116 243 105 309 126 344 132 420 97V143H0" fill="#185360"/>
+ <path d="M0 113Q90 79 198 124T420 110V139H0" fill="#103d4b"/>
+ <path fill="url(#sea)" d="M0 133H420V200H0z"/>
+ ${Array.from({ length: 60 }, (_, i) => `<path stroke="#b9f7dc" opacity=".28" stroke-width=".85" d="M${(i * 53) % 420} ${135 + ((i * 11) % 65)}h${6 + (i % 4) * 8}"/>`).join("")}
+ ${Array.from({ length: 18 }, (_, i) => `<path stroke="#ffe6a2" opacity="${0.9 - i * 0.04}" stroke-width="1.6" d="M${311 + i + Math.sin(i * 5) * 10} ${135 + i * 3.6}h${57 - 2 * i}"/>`).join("")}
+ <rect width="420" height="200" fill="url(#veil)"/>
+ <g class="sail"><path fill="#ffbb67" d="M291 98v55h-29q22-23 29-55"/><path fill="#fff1cc" d="M294 110v43h18z"/><path fill="#082836" d="M257 156h60l-8 7h-42z"/></g>
+ <path fill="none" stroke="#142e34" stroke-width="1.8" d="M298 67q5-2 10 3 1-6 8-8m-32-4q5-1 7 2 1-5 6-6"/>
+ </svg></div>`;
+}
+function weekly() {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() + i - 6);
+    return { date, sum: 0 };
+  });
+  const byDay = new Map(days.map((d) => [d.date.toDateString(), d]));
+  for (const e of s.entries) {
+    const day = byDay.get(new Date(e.time).toDateString());
+    if (day && e.status === "Paid") day.sum += e.amount;
+  }
+  const peak = Math.max(1, ...days.map((d) => d.sum)),
+    sum = days.reduce((n, d) => n + d.sum, 0);
+  return `<button class="week" data-a="History"><span><small>Last 7 days</small><strong>${rs(sum)}</strong><small>${sum ? "Recorded spending" : "No payments yet"}</small></span><span class="bars">${days.map(({ date, sum }) => `<span aria-label="${date.toDateString()} ${rs(sum)}"><svg viewBox="0 0 12 46"><rect width="12" rx="4" y="${43 - Math.round((42 * sum) / peak)}" height="${Math.round((42 * sum) / peak) + 3}"/></svg>${date.toLocaleDateString("en-IN", { weekday: "short" }).slice(0, 1)}</span>`).join("")}</span></button>`;
+}
+
 function home() {
   const total = s.entries
     .filter((e) => e.status === "Paid" && cycle(e.time) === cycle(Date.now()))
@@ -343,21 +382,16 @@ function home() {
   const hour = new Date().getHours();
   return `<div class="hello"><small>Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"},</small><h2>${esc(s.name.split(" ")[0])}</h2></div>
  <div class="grid">
- <section class="hero"><div class="vista"><svg viewBox="0 0 410 190" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffb22b"/><stop offset="1" stop-color="#fc4519"/></linearGradient></defs>
-<circle cx="318" cy="87" r="53" fill="url(#sun)"/>
-<path fill="#f6b068" d="M0 150Q100 110 190 139T410 72V190H0"/>
-<path fill="#ec6c36" d="M0 138Q60 123 153 147T308 125T410 104V190H0"/>
-<path fill="#ad3b22" d="M0 166Q115 117 230 159T410 127V190H0"/>
-<path fill="#572621" d="M0 188Q100 149 212 174T410 144V190H0"/>
-${Array.from({ length: 13 }, (_, i) => `<path fill="none" stroke="#fff1c9" opacity=".46" stroke-width=".8" d="M0 ${175 + i * 4}Q120 ${115 + i * 5} 212 ${162 + i * 3}T410 ${130 + i * 4}"/>`).join("")}
-<path d="M252 51q7 -3 11 2q1 -7 9 -8m-4 21q5 -2 8 1q1 -4 6 -5" fill="none" stroke="#41241a" stroke-width="1.5"/></svg></div><div class="eyebrow">Available to spend ${btn("hide", "", "eye" + (hidden ? "-off" : ""), "link")}</div>
+ <div class="lead"><section class="hero">${waterscape()}<div class="eyebrow">Available to spend ${btn("hide", "", "eye" + (hidden ? "-off" : ""), "link")}</div>
  <h1>${amount(balance(s) - s.reserve)}</h1>
  ${btn("balance", "Set balance", "plus", "set")}
  <button class="payNow" data-a="${s.pending ? "pending" : "Pay"}"><span>${icon("scan-line")}</span>${s.pending ? "Review pending" : "Scan & pay"}${icon("arrow-up-right")}</button></section>
- <section class="summary"><div class="between"><h2>This month</h2>${btn("Wallet", "Budgets", "chevron-right", "link")}</div>
+ ${s.pending ? "" : `<div class="shortcuts">${btn("manual", "UPI ID", "smartphone")}${btn("gallery", "QR image", "image-up")}${btn("Wallet", "Budgets", "wallet")}</div>`}</div>
+ <section class="summary"><div class="between"><h2>This month</h2>${btn("Wallet", "Manage", "chevron-right", "link")}</div>
  <div class="metrics"><button data-a="History"><span>${icon("arrow-up-right")}Spent</span><strong>${amount(total)}</strong></button>
  <button data-a="Savings"><span>${icon("goal")}Set aside</span><strong>${amount(s.reserve)}</strong></button></div>
- ${enabled.length ? (hidden ? "<small>Amounts hidden</small>" : budgets(false)) : btn("Wallet", "Set a budget", "plus", "wide")}</section>
+ ${hidden ? "" : weekly()}
+ ${enabled.length ? (hidden ? "<small>Amounts hidden</small>" : budgets(false)) : btn("add", "Add a budget", "plus", "wide")}</section>
  <section class="def"><span class="tile">${icon("shield-check")}</span><div class="grow"><strong>Defender</strong><small>${s.blocked?.length || 0} personal blocks · Offline checks</small></div>${btn("checks", "Log", "chevron-right", "link")}</section>
  <section class="recent"><div class="between"><h2>Activity</h2>${btn("History", "See all", "chevron-right", "link")}</div>${hidden ? "<p>Amounts hidden</p>" : s.entries.length ? activity(s.entries.slice(0, 3)) : row("history", "No activity yet", "Your saved payments will appear here.")}</section></div>`;
 }
@@ -382,7 +416,7 @@ function content() {
     return (
       `<section><div class="between"><h2>Personal details</h2>${btn("logout", "Log out", "lock-keyhole", "link")}</div>${form("profile", identity(s) + `<label class="consent"><input type="checkbox" name="hide" ${s.hide ? "checked" : ""}> Hide home amounts at launch</label><hr><h2>UPI preference</h2>${preferenceCards(s.preference)}`, "Save profile")}</section>` +
       blockControls() +
-      `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.2 · ${personal ? "Android Personal" : "Web"}</small></section>`
+      `<section><h2>Safety & privacy</h2><p>Personal blocks, demo codes and seven historical donation warnings. No live fraud feed.</p><details><summary>Terms & safety guidance</summary>${termsText()}<p>Sources: RBI Financial Awareness Messages, National Cyber Crime Reporting Portal and the Delhi Police donation advisory reproduced by NCERT CIET in 2021. Historical entries may be outdated.</p></details><hr>${personal ? btn("permissions", "Android permissions") : btn("export", "Export local records")}<small>FinNexus 3.3 · ${personal ? "Android Personal" : "Web"}</small></section>`
     );
   return `<section class="pay"><div class="finder"><video muted playsinline hidden></video><div class="guide"></div>${btn("torch", "", "flashlight", "round")}<div class="ready">${icon("scan-line")}<strong>Scan a UPI QR</strong><small>Fit one code inside the frame</small></div><div class="sweep"></div></div>
  <div class="actions">${btn("camera", "Start camera", "camera", "primary")}${btn("upload", "Upload QR", "image-up")}<input hidden type="file" accept="image/*" id="file"></div>
@@ -401,7 +435,7 @@ function render() {
   icons();
   if (page === "Pay" && !s.pending && personal?.cameraAllowed?.() && !skipAuto)
     setTimeout(() => {
-      if (page === "Pay" && !modal && $("video")?.hidden)
+      if (page === "Pay" && !skipAuto && !modal && $("video")?.hidden)
         run(() => action("camera"));
     }, 100);
 
@@ -446,42 +480,93 @@ async function recipient(raw) {
       `<div class="danger">${esc(q.pa)}</div><p>${historical.includes(q.pa) ? "This ID appeared in a historical Delhi Police donation warning (NCERT, 2021). Current ownership is unknown." : q.pa === demo ? "Demo ID. This offline check always stops before payment." : s.blocked?.includes(q.pa) ? "This ID is on your personal blocklist." : verdict === "Blocked" ? "Matched a sample entry. This is a test match, not proof of fraud." : "Test list unavailable."} No UPI app was opened.</p>${btn("flag0", "Flag locally", "shield-alert")}`,
     );
   }
+  const previous = s.entries.find(
+    (e) =>
+      e.pa === q.pa &&
+      e.status === "Paid" &&
+      s.cats.some((c) => c.name === e.cat),
+  );
+  const category =
+    previous?.cat ||
+    s.cats.find((c) => c.name === "Other")?.name ||
+    s.cats[0].name;
   show(
     "details",
-    "Payment details",
-    `<div class="warn">Unverified · ${esc(q.pa)}</div>${q.pn ? `<p>QR label (unverified) · ${esc(q.pn)}</p>` : ""}` +
-      form(
-        "details",
-        cash("Amount (₹)", "amount", q.am, q.am ? "readonly" : "") +
-          categoryChoices(),
-        "Review payment",
-      ),
+    "Review payment",
+    `<div class="payee"><span class="seal">${icon("shield-check")}</span><div><small>UNVERIFIED RECIPIENT</small><strong>${esc(q.pa)}</strong>${q.pn ? `<small>QR label · ${esc(q.pn)}</small>` : ""}</div></div>
+   <form id="details">
+   <div class="sum">${cash(q.am ? "Fixed amount (₹)" : "Amount (₹)", "amount", q.am, q.am ? "readonly" : "")}</div>
+   ${categoryChoices(category)}
+   ${personal && s.preference === "choose" ? '<div class="providers">' + preferenceCards("", true) + "</div>" : ""}
+   <div id="caution" class="warn" hidden><span role="status"></span><label><input type="checkbox" name="override" disabled> I checked this warning</label></div>
+   <small class="verify">${handoff ? "Confirm the UPI ID above. Verify the name and amount in your UPI app before approving." : "Desktop preview · Only the UPI ID will be copied."}</small>
+   <button type="button" class="primary" data-a="handoff"></button></form>`,
   );
+  const form = $("#details");
+  form.oninput = (e) => {
+    if (e.target.name !== "override" && e.target.name !== "cat")
+      updateSheet(e.target.name === "preference");
+  };
+  updateSheet();
+  if (!q.am) focusField(form.elements.amount);
 }
 const handoff = native || /Android/i.test(navigator.userAgent);
-function review(amount, cat) {
-  const result = assess(s, q, amount, cat, rules());
-  draft = {
-    amount,
-    cat,
-    pa: q.pa,
-    id:
-      crypto.randomUUID?.() ||
-      Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"),
-    ...result,
-  };
-  show(
-    "review",
-    "Review payment",
-    `<h1>${rs(amount)}</h1><strong>${esc(q.pa)} · ${esc(cat)}</strong>
- <p>Unverified recipient. Check the name and amount in your UPI app.</p>` +
-      form(
-        "consent",
-        `<label><input required type="checkbox" name="accept"> I checked the UPI ID independently</label>
- ${result.over || result.short ? `<div class="warn">${result.over ? "Over category budget by " + rs(result.over) + ". " : ""}${result.short ? "Above available balance." : ""}<label><input required type="checkbox" name="override"> I acknowledge this limit</label></div>` : ""}${personal && s.preference === "choose" ? "<h2>Open with</h2>" + preferenceCards("", true) : ""}<p>${native ? (personal ? (s.preference === "choose" ? "Only the selected app will open." : "Continue with " + apps[s.preference]) : "Choose your UPI app next.") : handoff ? "Your browser may block external apps." : "Review only. Use Android to pay."}</p>`,
-        handoff ? "Open UPI app" : "Copy UPI ID",
-      ),
-  );
+function quote(f) {
+  const amount = money(f.amount);
+  const cat = f.cat || f.customName?.trim();
+  const state = { ...s, cats: [...s.cats] };
+  if (!f.cat)
+    addCategory(state, cat, money(f.customLimit?.trim() || "0", true), false);
+  const result = assess(state, q, amount, cat, rules());
+  const warning = [];
+  if (result.over)
+    warning.push("Over " + cat + " budget by " + rs(result.over) + ".");
+  if (result.short) warning.push("Above your available balance.");
+  if (
+    s.entries.some(
+      (e) =>
+        e.status === "Paid" &&
+        e.pa === q.pa &&
+        e.amount === amount &&
+        Date.now() - e.time < 600000,
+    )
+  )
+    warning.push(
+      "Same amount recorded as paid to this UPI ID in the last 10 minutes. Check for a duplicate.",
+    );
+  return { amount, cat, warning: warning.join(" "), link: result.link };
+}
+function updateSheet(preserveWarning = false) {
+  const form = $("#details"),
+    f = Object.fromEntries(new FormData(form));
+  const chosen = personal
+    ? s.preference === "choose"
+      ? f.preference
+      : s.preference
+    : null;
+  const button = form.querySelector("[data-a=handoff]");
+  const box = $("#caution"),
+    override = form.elements.override;
+  if (!preserveWarning) override.checked = false;
+  $("#error").textContent = "";
+  let warning = "",
+    amount;
+  try {
+    ({ warning, amount } = quote(f));
+  } catch (e) {
+    if (f.amount && (f.cat || f.customName))
+      $("#error").textContent = e.message;
+  }
+  if (box.querySelector("span").textContent !== warning)
+    override.checked = false;
+  box.hidden = !warning;
+  box.querySelector("span").textContent = warning;
+  override.required = !!warning;
+  override.disabled = !warning;
+  button.disabled = !amount || (personal && !chosen);
+  button.textContent = handoff
+    ? "Open " + (apps[chosen] || "UPI app") + (amount ? " · " + rs(amount) : "")
+    : "Copy UPI ID";
 }
 function pending() {
   const p = s.pending;
@@ -492,7 +577,15 @@ function pending() {
   );
 }
 async function launch(f) {
-  const { amount, cat, link, pa, id } = draft;
+  const { amount, cat, link, warning } = quote(f);
+  const pa = q.pa,
+    id =
+      crypto.randomUUID?.() ||
+      Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+  requireThat(
+    !warning || (f.override && $("#caution span").textContent === warning),
+    "Check the payment warning first.",
+  );
   const chosen =
     personal && s.preference === "choose" ? f.preference : s.preference;
   if (personal)
@@ -504,13 +597,6 @@ async function launch(f) {
       `<p>${esc(apps[chosen])} cannot handle this request on this device. No payment started.</p>${btn("Profile", "Change preferred app", "smartphone", "primary")}`,
     );
   }
-  const test = assess(s, q, amount, cat, rules());
-  requireThat(
-    link === test.link &&
-      f.accept &&
-      (!(test.over || test.short) || f.override),
-    "Review limits again.",
-  );
   if (!handoff) {
     await navigator.clipboard.writeText(pa);
     close();
@@ -519,6 +605,12 @@ async function launch(f) {
   }
   await save((n) => {
     requireThat(!n.pending, "A payment is pending.");
+    if (!f.cat)
+      addCategory(n, cat, money(f.customLimit?.trim() || "0", true), false);
+    requireThat(
+      assess(n, q, amount, cat, rules()).link === link,
+      "Payment details changed. Please rescan.",
+    );
     n.pending = {
       id,
       pa,
@@ -550,6 +642,20 @@ async function launch(f) {
   pending();
 }
 async function action(a) {
+  if (a === "handoff") {
+    const form = $("#details");
+    if (form?.reportValidity())
+      return launch(Object.fromEntries(new FormData(form)));
+    return;
+  }
+  if (a === "manual" || a === "gallery") {
+    if (s.pending) return pending();
+    skipAuto = true;
+    go("Pay");
+    if (a === "gallery") return action("upload");
+    focusField($("[name=raw]"));
+    return;
+  }
   if (a === "logout")
     return show(
       "logout",
@@ -803,21 +909,7 @@ async function submitForm(id, f) {
     return go("Profile");
   }
   if (id === "recipient") return recipient(f.raw);
-  if (id === "details") {
-    const amount = money(f.amount);
-    if (f.cat === "") {
-      const name = f.customName?.trim();
-      const limit = money(f.customLimit?.trim() || "0", true);
-      await save((n) => addCategory(n, name, limit, false));
-      f.cat = name;
-      $(".categories").outerHTML = categoryChoices();
-      const radios = document.querySelectorAll("#details [name=cat]");
-      radios[radios.length - 2].checked = true;
-      icons();
-    }
-    return review(amount, f.cat);
-  }
-  if (id === "consent") return launch(f);
+  if (id === "details") return; // Enter on the keyboard never starts a handoff.
   await save((n) => {
     const name = f.name?.trim();
     if ("name" in f) requireThat(name, "Enter a name.");

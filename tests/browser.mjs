@@ -56,21 +56,19 @@ test("mobile QR, consent, pending recovery, paid, cancellation, desktop and offl
       buffer: await qr.toBuffer("upi://pay?pa=sample@bank&am=15.50&pn=Sample"),
     });
     await p.click('#details [value="Food"]');
-    await click("#details button");
-    await p.check("[name=accept]");
   };
   await upload();
-  await click("#consent button");
+  await click("#details [data-a=handoff]");
   assert.equal(await p.locator("[name=override]").isChecked(), false);
   await p.check("[name=override]");
-  await click("#consent button");
+  await click("#details [data-a=handoff]");
   await p.waitForSelector("[data-a=paid]");
   await p.reload();
   await a("Cancelled");
   await p.getByText("₹500.00", { exact: true }).first().waitFor();
   await upload();
   await p.check("[name=override]");
-  await click("#consent button");
+  await click("#details [data-a=handoff]");
   await a("paid");
   await a("Paid");
   await p.getByText("₹484.50").waitFor();
@@ -139,7 +137,6 @@ test("camera permission denial, simulated camera frames and desktop fallback", a
   await p.click("#recipient button");
   await p.fill("[name=amount]", "10");
   await p.click('#details [value="Food"]');
-  await p.click("#details button");
   await p.getByText("Copy UPI ID").waitFor();
 });
 test("mock native intent failure leaves balance unchanged", async (t) => {
@@ -171,10 +168,8 @@ test("mock native intent failure leaves balance unchanged", async (t) => {
   await p.click("#recipient button");
   await p.fill("[name=amount]", "10");
   await p.click('#details [value="Food"]');
-  await p.click("#details button");
-  await p.check("[name=accept]");
   await p.check("[name=override]");
-  await p.click("#consent button");
+  await p.click("#details [data-a=handoff]");
   await p.getByText(/Could not open/).waitFor();
   assert.deepEqual(await p.evaluate(() => window.called), [
     "Upi",

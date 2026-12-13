@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         vault = new Vault(this);
         container = new FrameLayout(this);
-        container.setBackgroundColor(Color.rgb(39,31,28));
+        container.setBackgroundColor(Color.rgb(11,48,58));
         unlock = new Button(this);
         unlock.setText("Unlock FinNexus");
         unlock.setOnClickListener(v -> authenticate());
@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
             unlock.setText("Update Android System WebView, then retry");
             return;
         }
-        web.setBackgroundColor(Color.rgb(39,31,28));
+        web.setBackgroundColor(Color.rgb(11,48,58));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
